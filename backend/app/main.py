@@ -14,13 +14,13 @@ from app.core.config import ROOT, settings
 from app.core.db import database, engine
 from app.models import schema as s
 from app.security.access import principal, require, scope
-from app.services import farm_import, farm_management, recommendation_rules, research
+from app.services import admin_control, farm_import, farm_management, recommendation_rules, research
 
 app = FastAPI(title="YieldLab Cambodia", version="0.1.0")
 logger = logging.getLogger("uvicorn.error")
 app.add_middleware(CORSMiddleware, allow_origins=settings.allowed_origins,
                    allow_credentials=True, allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"], allow_headers=["Content-Type"])
-for router in (auth.router, farm_management.router, farm_import.router, records.router, research.router, recommendation_rules.router):
+for router in (auth.router, admin_control.router, farm_management.router, farm_import.router, records.router, research.router, recommendation_rules.router):
     app.include_router(router, prefix="/api/v1")
 
 

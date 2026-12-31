@@ -18,13 +18,22 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import {
+  ArrowLeftRight,
   Bell,
   ChevronRight,
+  ClipboardCheck,
+  DatabaseBackup,
+  History,
+  LayoutDashboard,
   LogOut,
+  Map,
   Menu,
   PanelLeftClose,
   Search,
+  Settings,
+  ShieldCheck,
   SlidersHorizontal,
+  Users,
   X,
 } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
@@ -45,6 +54,15 @@ import {
 } from "../features/catalog";
 import { Dashboard } from "../features/Dashboard";
 import { AdministrationModule } from "../features/administration/AdministrationModule";
+import { AdminDashboardPage } from "../features/admin/pages/AdminDashboardPage";
+import { AdminUsersPage } from "../features/admin/pages/AdminUsersPage";
+import { AdminRolesPage } from "../features/admin/pages/AdminRolesPage";
+import { AdminImportExportPage } from "../features/admin/pages/AdminImportExportPage";
+import { AdminValidationPage } from "../features/admin/pages/AdminValidationPage";
+import { AdminQaqcPage } from "../features/admin/pages/AdminQaqcPage";
+import { AdminAuditPage } from "../features/admin/pages/AdminAuditPage";
+import { AdminSettingsPage } from "../features/admin/pages/AdminSettingsPage";
+import { AdminBackupsPage } from "../features/admin/pages/AdminBackupsPage";
 import { FarmManagementModule } from "../features/farm-management/FarmManagementModule";
 import { SignIn } from "../features/LoginPage";
 import {
@@ -65,6 +83,35 @@ import "../styles/app.css";
 const client = new QueryClient({
   defaultOptions: { queries: { retry: false, staleTime: 3_000 } },
 });
+
+const ADMIN_NAV = [
+  { title: "Admin Dashboard", route: "/", icon: LayoutDashboard },
+  { title: "User Management", route: "/admin/users", icon: Users },
+  {
+    title: "Role & Permission Management",
+    route: "/admin/roles",
+    icon: ShieldCheck,
+  },
+  { title: "Farm Configuration", route: "/farm-management", icon: Map },
+  {
+    title: "Data Import & Export",
+    route: "/admin/import-export",
+    icon: ArrowLeftRight,
+  },
+  {
+    title: "Data Validation",
+    route: "/admin/validation",
+    icon: ClipboardCheck,
+  },
+  {
+    title: "QA/QC Configuration",
+    route: "/admin/qaqc",
+    icon: SlidersHorizontal,
+  },
+  { title: "Audit Logs", route: "/admin/audit", icon: History },
+  { title: "System Settings", route: "/admin/settings", icon: Settings },
+  { title: "Backup & Recovery", route: "/admin/backups", icon: DatabaseBackup },
+];
 
 const groups: Record<string, string> = {
   "/historical": "date",
@@ -138,25 +185,31 @@ function Shell({ user }: { user: User }) {
   const filterButton = useRef<HTMLButtonElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
   const filterCount = Object.values(filters).filter(Boolean).length;
+  const isAdmin = user.role === "administrator";
   const permittedModules = modules.filter(
     (group) =>
       group.title !== "Administration" || user.permissions.includes("admin"),
   );
-  const current = permittedModules.find(
-    (group) => group.route === location.pathname,
-  );
+  const sidebarItems = isAdmin ? ADMIN_NAV : permittedModules;
+  const current =
+    sidebarItems.find((item) => item.route === location.pathname) ??
+    permittedModules.find((group) => group.route === location.pathname);
   const searchTerm = search.trim().toLowerCase();
-  const matches = permittedModules
-    .flatMap((group) => [
-      { label: group.title, route: group.route },
-      ...(searchTerm
-        ? group.pages.map((page) => ({
-            label: page.label,
-            route: sectionUrl(group, page),
-          }))
-        : []),
-    ])
-    .filter((item) => item.label.toLowerCase().includes(searchTerm));
+  const matches = isAdmin
+    ? sidebarItems
+        .map((item) => ({ label: item.title, route: item.route }))
+        .filter((item) => item.label.toLowerCase().includes(searchTerm))
+    : permittedModules
+        .flatMap((group) => [
+          { label: group.title, route: group.route },
+          ...(searchTerm
+            ? group.pages.map((page) => ({
+                label: page.label,
+                route: sectionUrl(group, page),
+              }))
+            : []),
+        ])
+        .filter((item) => item.label.toLowerCase().includes(searchTerm));
   const logout = useMutation({
     mutationFn: () => post("/auth/logout"),
     onSuccess: () => {
@@ -177,7 +230,11 @@ function Shell({ user }: { user: User }) {
     setSearch("");
   }, [location.pathname]);
   useEffect(() => {
-    if (!location.hash || location.pathname === "/administration") {
+    if (
+      !location.hash ||
+      location.pathname === "/administration" ||
+      location.pathname === "/farm-management"
+    ) {
       window.scrollTo(0, 0);
       return;
     }
@@ -237,7 +294,7 @@ function Shell({ user }: { user: User }) {
           )}
         </div>
         <nav aria-label="Workspace modules">
-          {permittedModules.map(({ title, icon: Icon, route }) => (
+          {sidebarItems.map(({ title, icon: Icon, route }) => (
             <NavLink
               to={route}
               end
@@ -254,7 +311,9 @@ function Shell({ user }: { user: User }) {
         </nav>
         <div className="sidebar-footer">
           <span className="dot" />
-          <span>Agriculture workspace</span>
+          <span>
+            {isAdmin ? "Administrator console" : "Agriculture workspace"}
+          </span>
         </div>
       </aside>
       <div className="workspace">
@@ -411,17 +470,75 @@ function Shell({ user }: { user: User }) {
             transition={{ duration: 0.2 }}
           >
             <Routes>
-              {permittedModules.map((group) => (
-                <Route
-                  path={group.route}
-                  key={group.route}
-                  element={<ModulePage module={group} user={user} />}
-                />
-              ))}
+              {isAdmin && (
+                <>
+                  <Route path="/" element={<AdminDashboardPage />} />
+                  <Route
+                    path="/admin/users"
+                    element={<AdminUsersPage currentUser={user} />}
+                  />
+                  <Route path="/admin/roles" element={<AdminRolesPage />} />
+                  <Route
+                    path="/admin/import-export"
+                    element={<AdminImportExportPage user={user} />}
+                  />
+                  <Route
+                    path="/admin/validation"
+                    element={<AdminValidationPage />}
+                  />
+                  <Route path="/admin/qaqc" element={<AdminQaqcPage />} />
+                  <Route path="/admin/audit" element={<AdminAuditPage />} />
+                  <Route
+                    path="/admin/settings"
+                    element={<AdminSettingsPage />}
+                  />
+                  <Route path="/admin/backups" element={<AdminBackupsPage />} />
+                  <Route
+                    path="/users"
+                    element={<Navigate to="/admin/users" replace />}
+                  />
+                  <Route
+                    path="/roles"
+                    element={<Navigate to="/admin/roles" replace />}
+                  />
+                  <Route
+                    path="/farm-access"
+                    element={<Navigate to="/admin/users" replace />}
+                  />
+                  <Route
+                    path="/audit"
+                    element={<Navigate to="/admin/audit" replace />}
+                  />
+                  <Route
+                    path="/settings"
+                    element={<Navigate to="/admin/settings" replace />}
+                  />
+                </>
+              )}
+              {permittedModules
+                .filter((group) => !isAdmin || group.route !== "/")
+                .map((group) => (
+                  <Route
+                    path={group.route}
+                    key={group.route}
+                    element={<ModulePage module={group} user={user} />}
+                  />
+                ))}
               {permittedModules.flatMap((group) =>
                 group.pages.flatMap((page) =>
                   [page.route, ...(page.aliases ?? [])]
                     .filter((route) => route !== group.route)
+                    .filter(
+                      (route) =>
+                        !isAdmin ||
+                        ![
+                          "/users",
+                          "/roles",
+                          "/farm-access",
+                          "/audit",
+                          "/settings",
+                        ].includes(route),
+                    )
                     .map((route) => (
                       <Route
                         path={route}

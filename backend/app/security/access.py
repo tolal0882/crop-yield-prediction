@@ -13,6 +13,8 @@ ROLE_PERMISSIONS = {
     "administrator": {"admin", "read", "farm", "observe", "analyze", "predict", "review"},
     "farm_manager": {"read", "farm", "observe", "predict"},
     "agronomist": {"read", "observe", "review"},
+    "field_worker": {"read", "observe"},
+    "harvest_team": {"read", "farm"},
     "data_analyst": {"read", "analyze"},
     "viewer": {"read"},
 }
