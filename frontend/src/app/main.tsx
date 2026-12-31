@@ -177,7 +177,7 @@ function Shell({ user }: { user: User }) {
     setSearch("");
   }, [location.pathname]);
   useEffect(() => {
-    if (!location.hash) {
+    if (!location.hash || location.pathname === "/administration") {
       window.scrollTo(0, 0);
       return;
     }
