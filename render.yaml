@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: yieldlab-backend
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./infrastructure/backend.Dockerfile
+    dockerContext: .
+    dockerCommand: /srv/yieldlab/infrastructure/start-railway.sh
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: SESSION_SECURE
+        value: "true"
+      - key: DEMO_ENABLED
+        value: "true"
+      - key: CORS_ORIGINS
+        value: "https://yieldlab-cambodia.vercel.app,http://localhost:5173,http://127.0.0.1:5173"
+      - key: SEED_ADMIN_EMAIL
+        value: "admin@yieldlab.kh"
+      - key: SEED_ADMIN_NAME
+        value: "Long Tola"
+      - key: SEED_ADMIN_PASSWORD
+        generateValue: true
