@@ -12,6 +12,7 @@ import {
   Users,
 } from "lucide-react";
 import { api } from "../../../services/api";
+import { useNavCrumbs } from "../../../stores/workspace";
 import {
   Empty,
   ErrorMessage,
@@ -59,6 +60,7 @@ type OverviewResponse = {
 export function AdminDashboardPage() {
   const navigate = useNavigate();
   const [range, setRange] = useState<"7" | "30">("7");
+  useNavCrumbs([range === "7" ? "7 days" : "30 days"]);
   const [exportErr, setExportErr] = useState("");
   const [exporting, setExporting] = useState(false);
 

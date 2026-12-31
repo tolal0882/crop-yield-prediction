@@ -11,7 +11,7 @@ import {
   Search,
 } from "lucide-react";
 import { api, post, queryString, type User } from "../../services/api";
-import { useWorkspace } from "../../stores/workspace";
+import { useNavCrumbs, useWorkspace } from "../../stores/workspace";
 import { Empty, ErrorMessage, Loading } from "../../components/glass/Feedback";
 import { LiquidModal } from "../../components/glass/LiquidModal";
 import { SearchableSelect } from "../../components/glass/SearchableSelect";
@@ -49,6 +49,11 @@ export function CyclesSection({ user }: { user: User }) {
   const [search, setSearch] = useState("");
   const [viewStatus, setViewStatus] = useState<"active" | "all" | "archived">(
     "active",
+  );
+  useNavCrumbs(
+    viewStatus === "active"
+      ? []
+      : [viewStatus === "archived" ? "Archived" : "All"],
   );
   const [offset, setOffset] = useState(0);
   const [modalCycle, setModalCycle] = useState<CycleRecord | "new" | null>(

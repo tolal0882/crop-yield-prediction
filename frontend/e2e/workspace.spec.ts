@@ -53,6 +53,11 @@ test("admin signs in, navigates 10-page console, and signs out", async ({
   ).toBeVisible();
   await page.getByRole("tab", { name: "Security" }).click();
   await expect(page.getByText("Minimum password length")).toBeVisible();
+  const breadcrumb = page
+    .getByRole("banner")
+    .getByRole("navigation", { name: "Breadcrumb" });
+  await expect(breadcrumb).toContainText("System Settings");
+  await expect(breadcrumb).toContainText("Security");
 
   if (info.project.name === "mobile") {
     await page.getByRole("button", { name: "Open navigation" }).click();
@@ -161,6 +166,9 @@ test("opens the demo and uses sliding Farm management tabs", async ({
   await fmTabs.getByRole("tab", { name: "Blocks" }).click();
   await expect(page).toHaveURL(/\/farm-management#blocks$/);
   await expect(page.getByRole("tabpanel", { name: "Blocks" })).toBeVisible();
+  await expect(
+    page.getByRole("banner").getByRole("navigation", { name: "Breadcrumb" }),
+  ).toContainText("Blocks");
   await page.goBack();
   await expect(page.getByRole("tabpanel", { name: "Farms" })).toBeVisible();
 
@@ -230,7 +238,9 @@ test("keeps the glass navigation and expandable search accessible while scrollin
   await expect(searchInput).toBeFocused();
   await searchInput.fill("Farm");
   await expect(
-    topbar.getByRole("link", { name: /Farm management/i }),
+    topbar
+      .locator(".search-results")
+      .getByRole("link", { name: /Farm management/i }),
   ).toBeVisible();
   await searchInput.press("Escape");
   await expect(searchInput).toHaveCSS("opacity", "0");

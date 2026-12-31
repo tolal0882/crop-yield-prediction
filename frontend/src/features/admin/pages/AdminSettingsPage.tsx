@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { api } from "../../../services/api";
+import { useNavCrumbs } from "../../../stores/workspace";
 import { ErrorMessage, Loading } from "../../../components/glass/Feedback";
 import {
   AdminPageHeader,
@@ -45,6 +46,7 @@ export function AdminSettingsPage() {
   const client = useQueryClient();
   const reduceMotion = useReducedMotion();
   const [tab, setTab] = useState<SettingsTab>("general");
+  useNavCrumbs([tab[0].toUpperCase() + tab.slice(1)]);
   const [draft, setDraft] = useState<PlatformSettings | null>(null);
   const [toast, setToast] = useState("");
 

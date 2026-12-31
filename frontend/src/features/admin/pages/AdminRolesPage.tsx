@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Lock } from "lucide-react";
 import { api } from "../../../services/api";
+import { useNavCrumbs } from "../../../stores/workspace";
 import {
   Empty,
   ErrorMessage,
@@ -37,6 +38,7 @@ export function AdminRolesPage() {
   const permissions = query.data?.permissions ?? [];
   const activeRole =
     roles.find((r) => r.id === selectedRoleId) ?? roles[0] ?? null;
+  useNavCrumbs(activeRole ? [adminRoleLabel(activeRole.name)] : []);
 
   useEffect(() => {
     if (activeRole) {
