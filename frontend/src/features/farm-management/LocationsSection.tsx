@@ -591,14 +591,26 @@ function LocationFormModal({
           <h3>Interactive Map — click to pick GPS or draw boundary</h3>
           <Suspense fallback={<Loading />}>
             <FarmMap
-              height={260}
+              height={340}
               rows={[]}
               pickedPoint={pickedPoint}
+              pickedElevation={
+                elevation.trim() && Number.isFinite(Number(elevation))
+                  ? Number(elevation)
+                  : null
+              }
               pickedBoundary={boundary}
-              onPickCoordinates={({ latitude: lat, longitude: lon }) => {
+              onPickCoordinates={({
+                latitude: lat,
+                longitude: lon,
+                elevation_m,
+              }) => {
                 setDirty(true);
                 setLatitude(String(lat));
                 setLongitude(String(lon));
+                if (elevation_m != null && Number.isFinite(elevation_m)) {
+                  setElevation(String(elevation_m));
+                }
               }}
               onBoundaryChange={(geoJson) => {
                 setDirty(true);

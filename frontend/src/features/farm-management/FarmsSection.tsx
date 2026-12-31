@@ -401,6 +401,18 @@ function FarmFormModal({
       setter(v);
     };
 
+  const selectedLocation = (locations.data ?? []).find(
+    (l) => String(l.id) === locationId,
+  );
+  let parsedBoundary = null;
+  if (boundaryText.trim()) {
+    try {
+      parsedBoundary = parseGeoJsonInput(boundaryText);
+    } catch {
+      parsedBoundary = null;
+    }
+  }
+
   return (
     <LiquidModal
       open
@@ -526,6 +538,36 @@ function FarmFormModal({
             placeholder="Production focus, terrain notes, or cooperative background…"
           />
         </label>
+        <div className="fm-subpanel">
+          <h3>Interactive Map — view location &amp; draw farm boundary</h3>
+          <Suspense fallback={<Loading />}>
+            <FarmMap
+              height={260}
+              rows={
+                selectedLocation
+                  ? [selectedLocation as unknown as RecordRow]
+                  : []
+              }
+              pickedPoint={
+                selectedLocation?.latitude != null &&
+                selectedLocation?.longitude != null
+                  ? {
+                      latitude: selectedLocation.latitude,
+                      longitude: selectedLocation.longitude,
+                    }
+                  : null
+              }
+              pickedElevation={selectedLocation?.elevation_m ?? null}
+              pickedBoundary={parsedBoundary}
+              onBoundaryChange={(geoJson) => {
+                setDirty(true);
+                setBoundaryText(
+                  geoJson ? JSON.stringify(geoJson, null, 2) : "",
+                );
+              }}
+            />
+          </Suspense>
+        </div>
         <label>
           Optional geographic boundary{" "}
           <small>(GeoJSON Polygon / MultiPolygon)</small>

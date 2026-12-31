@@ -94,6 +94,11 @@ test("creates a farm location and full hierarchy through Farm Configuration tabs
   const locations = page.getByRole("tabpanel", { name: "Farm locations" });
   await locations.getByRole("button", { name: "Add Farm Location" }).click();
   const dialog = page.getByRole("dialog", { name: "Add Farm Location" });
+  await expect(dialog.getByLabel("Farm coordinate map")).toBeVisible();
+  await expect(
+    dialog.getByRole("button", { name: "Pick coordinates" }),
+  ).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Satellite" })).toBeVisible();
   await dialog.getByRole("combobox", { name: "Province" }).click();
   await page.getByRole("option", { name: /Pursat/ }).click();
   await dialog.getByRole("combobox", { name: "District" }).click();
@@ -174,7 +179,7 @@ test("opens the demo and uses sliding Farm management tabs", async ({
   ).toBeVisible();
 });
 
-test("keeps the glass navigation and filters accessible while scrolling", async ({
+test("keeps the glass navigation and expandable search accessible while scrolling", async ({
   page,
 }, info) => {
   await page.goto("/");
@@ -198,6 +203,9 @@ test("keeps the glass navigation and filters accessible while scrolling", async 
 
   const topbar = page.getByRole("banner");
   await expect(topbar).toHaveCSS("backdrop-filter", /blur/);
+  await expect(
+    page.getByRole("button", { name: "Filters", exact: true }),
+  ).toHaveCount(0);
   const initialTop = (await topbar.boundingBox())!.y;
   const initialSidebarTop =
     info.project.name === "desktop"
@@ -216,14 +224,16 @@ test("keeps the glass navigation and filters accessible while scrolling", async 
     ).toBeLessThan(2);
   }
 
-  const filters = page.getByRole("button", { name: "Filters", exact: true });
-  await filters.click();
-  const filterPanel = page.getByRole("region", { name: "Global filters" });
-  await expect(filterPanel).toBeInViewport();
-  await expect(filterPanel).toHaveCSS("backdrop-filter", /blur/);
-  await page.getByRole("button", { name: "Close filters" }).click();
-  await expect(filters).toBeFocused();
-  await expect(filterPanel).toHaveCount(0);
+  await page.getByRole("button", { name: "Open search" }).click();
+  const searchInput = page.getByLabel("Search pages");
+  await expect(searchInput).toBeVisible();
+  await expect(searchInput).toBeFocused();
+  await searchInput.fill("Farm");
+  await expect(
+    topbar.getByRole("link", { name: /Farm management/i }),
+  ).toBeVisible();
+  await searchInput.press("Escape");
+  await expect(searchInput).toHaveCSS("opacity", "0");
 
   if (info.project.name === "mobile") {
     await page.getByRole("button", { name: "Open navigation" }).click();

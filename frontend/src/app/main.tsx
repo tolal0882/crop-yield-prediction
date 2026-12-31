@@ -74,7 +74,6 @@ import {
 } from "../features/Workflows";
 import { readable, Records } from "../features/Records";
 import { Brand } from "../components/Brand";
-import { GlobalFilters } from "../components/GlobalFilters";
 import { ThemeToggle } from "../components/ThemeToggle";
 import { Empty, ErrorMessage, Loading } from "../components/glass/Feedback";
 import { HeadingLevel } from "../components/glass/PageTitle";
@@ -178,13 +177,14 @@ function Shell({ user }: { user: User }) {
   const navigate = useNavigate();
   const cache = useQueryClient();
   const reduceMotion = useReducedMotion();
-  const { collapsed, collapse, filters, clear } = useWorkspace();
+  const { collapsed, collapse, clear } = useWorkspace();
   const [mobile, setMobile] = useState(false);
   const [panel, setPanel] = useState("");
   const [search, setSearch] = useState("");
-  const filterButton = useRef<HTMLButtonElement>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchWrapRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
-  const filterCount = Object.values(filters).filter(Boolean).length;
   const isAdmin = user.role === "administrator";
   const permittedModules = modules.filter(
     (group) =>
@@ -228,7 +228,22 @@ function Shell({ user }: { user: User }) {
     setMobile(false);
     setPanel("");
     setSearch("");
+    setSearchOpen(false);
   }, [location.pathname]);
+  useEffect(() => {
+    if (!searchOpen) return;
+    searchInputRef.current?.focus();
+    const handleOutside = (event: MouseEvent) => {
+      if (
+        searchWrapRef.current &&
+        !searchWrapRef.current.contains(event.target as Node)
+      ) {
+        setSearchOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleOutside);
+    return () => document.removeEventListener("mousedown", handleOutside);
+  }, [searchOpen]);
   useEffect(() => {
     if (
       !location.hash ||
@@ -244,10 +259,6 @@ function Shell({ user }: { user: User }) {
   }, [location.pathname, location.hash]);
   const togglePanel = (name: string) =>
     setPanel((old) => (old === name ? "" : name));
-  const closeFilters = () => {
-    setPanel("");
-    filterButton.current?.focus();
-  };
   const closeNavigation = () => {
     setMobile(false);
     menuButton.current?.focus();
@@ -257,7 +268,10 @@ function Shell({ user }: { user: User }) {
       className={"shell " + (collapsed ? "collapsed" : "")}
       onKeyDown={(event) => {
         if (event.key === "Escape" && mobile) closeNavigation();
-        else if (event.key === "Escape" && panel === "filters") closeFilters();
+        else if (event.key === "Escape" && searchOpen) {
+          setSearch("");
+          setSearchOpen(false);
+        }
       }}
     >
       {mobile && (
@@ -359,74 +373,90 @@ function Shell({ user }: { user: User }) {
             >
               <Menu size={21} />
             </button>
-            <div className="search-wrap">
-              <Search size={18} />
-              <input
-                aria-label="Search pages"
-                placeholder="Search"
-                value={search}
-                onFocus={() => setPanel("search")}
-                onChange={(event) => {
-                  setSearch(event.target.value);
-                  setPanel("search");
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === "Escape") setPanel("");
-                  if (event.key === "Enter" && matches[0]) {
-                    navigate(matches[0].route);
-                    setPanel("");
-                  }
-                }}
-              />
-              {panel === "search" && (
-                <div className="popover glass search-results">
-                  <button
-                    className="icon-button popover-close"
-                    aria-label="Close search"
-                    onClick={() => setPanel("")}
-                  >
-                    <X size={16} />
-                  </button>
-                  {matches.length ? (
-                    matches.slice(0, 8).map((page) => (
-                      <Link
-                        to={page.route}
-                        key={page.route + page.label}
-                        onClick={() => setPanel("")}
-                      >
-                        {page.label}
-                      </Link>
-                    ))
-                  ) : (
-                    <p>No pages match.</p>
-                  )}
-                </div>
-              )}
-            </div>
             <div className="top-actions">
-              <button
-                ref={filterButton}
-                className="button secondary filter-toggle"
-                aria-label="Filters"
-                aria-expanded={panel === "filters"}
-                aria-controls="workspace-filters"
-                onClick={() => togglePanel("filters")}
+              <div
+                ref={searchWrapRef}
+                className={"topbar-search " + (searchOpen ? "is-open" : "")}
               >
-                <SlidersHorizontal size={18} />
-                <span className="filter-label">Filters</span>
-                {filterCount > 0 && (
-                  <span className="filter-count" aria-hidden="true">
-                    {filterCount}
-                  </span>
+                <button
+                  type="button"
+                  className="topbar-search-trigger"
+                  aria-label={searchOpen ? "Search" : "Open search"}
+                  aria-expanded={searchOpen}
+                  onClick={() => {
+                    if (!searchOpen) {
+                      setPanel("");
+                      setSearchOpen(true);
+                    } else {
+                      searchInputRef.current?.focus();
+                    }
+                  }}
+                >
+                  <Search size={19} aria-hidden="true" />
+                </button>
+                <input
+                  ref={searchInputRef}
+                  aria-label="Search pages"
+                  placeholder="Search pages…"
+                  value={search}
+                  tabIndex={searchOpen ? 0 : -1}
+                  onChange={(event) => setSearch(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Escape") {
+                      setSearch("");
+                      setSearchOpen(false);
+                    }
+                    if (event.key === "Enter" && matches[0]) {
+                      navigate(matches[0].route);
+                      setSearch("");
+                      setSearchOpen(false);
+                    }
+                  }}
+                />
+                {searchOpen && (
+                  <button
+                    type="button"
+                    className="topbar-search-close"
+                    aria-label="Close search"
+                    onClick={() => {
+                      setSearch("");
+                      setSearchOpen(false);
+                    }}
+                  >
+                    <X size={15} aria-hidden="true" />
+                  </button>
                 )}
-              </button>
-              <ThemeToggle variant="icon" />
+                {searchOpen && (
+                  <div className="popover glass search-results">
+                    {matches.length ? (
+                      matches.slice(0, 8).map((page) => (
+                        <Link
+                          to={page.route}
+                          key={page.route + page.label}
+                          onClick={() => {
+                            setSearch("");
+                            setSearchOpen(false);
+                          }}
+                        >
+                          {page.label}
+                        </Link>
+                      ))
+                    ) : (
+                      <p>No pages match.</p>
+                    )}
+                  </div>
+                )}
+              </div>
+              <ThemeToggle variant="pill" />
               <button
                 className="icon-button"
                 title="Notifications"
                 aria-label="Notifications"
                 aria-expanded={panel === "notifications"}
-                onClick={() => togglePanel("notifications")}
+                onClick={() => {
+                  setSearchOpen(false);
+                  togglePanel("notifications");
+                }}
               >
                 <Bell size={20} />
               </button>
@@ -454,7 +484,6 @@ function Shell({ user }: { user: User }) {
               </section>
             )}
           </header>
-          {panel === "filters" && <GlobalFilters onClose={closeFilters} />}
         </div>
         <main className="content">
           {user.demo && (
