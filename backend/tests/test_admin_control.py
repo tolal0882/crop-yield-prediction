@@ -156,3 +156,23 @@ def test_admin_qaqc_validation_settings_audit_and_backup(admin_client):
     # Entity export
     farm_csv = admin_client.get("/api/v1/admin/export/farms?format=csv")
     assert farm_csv.status_code == 200 and "Test Farm" in farm_csv.text
+
+    # Provenance endpoint returns SHA-256 manifest shape
+    prov = admin_client.get("/api/v1/admin/provenance")
+    assert prov.status_code == 200 and prov.json()["algorithm"] == "SHA-256"
+
+
+def test_sha256_integrity_helpers(tmp_path):
+    from app.core.integrity import sha256_file, sha256_record, verify_record_hash
+
+    sample = tmp_path / "sample.csv"
+    sample.write_text("col1,col2\na,1\n", encoding="utf-8")
+    file_hash = sha256_file(sample)
+    assert len(file_hash) == 64
+
+    row = {"zone": "Z01", "block": "A01", "planted_on": "2026-07-04"}
+    digest = sha256_record(row)
+    assert len(digest) == 64
+    assert verify_record_hash({"planted_on": "2026-07-04", "block": "A01", "zone": "Z01"}, digest) is True
+    assert verify_record_hash({**row, "block": "A02"}, digest) is False
+    assert verify_record_hash(row, "") is False

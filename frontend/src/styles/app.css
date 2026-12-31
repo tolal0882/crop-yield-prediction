@@ -414,37 +414,6 @@ html.theme-transitioning .brand-wordmark img {
   gap: 8px;
   margin-bottom: 24px;
 }
-.admin-tabs {
-  display: flex;
-  gap: 5px;
-  width: 100%;
-  overflow-x: auto;
-  overscroll-behavior-inline: contain;
-  scrollbar-width: thin;
-  margin-bottom: 20px;
-  padding: 6px;
-  border-radius: 15px;
-}
-.admin-tabs [role="tab"] {
-  flex: 0 0 auto;
-  min-height: 44px;
-  padding: 8px 13px;
-  border-radius: 9px;
-  color: var(--text);
-  white-space: nowrap;
-  font-size: 13px;
-  font-weight: 650;
-}
-.admin-tabs [role="tab"]:hover {
-  background: var(--tint);
-}
-.admin-tabs [role="tab"][aria-selected="true"] {
-  background: var(--accent);
-  color: var(--on-accent);
-}
-.admin-tabs [role="tab"]:focus-visible {
-  outline-offset: -3px;
-}
 .module-section {
   scroll-margin-top: calc(var(--shell-inset) + var(--toolbar-height) + 14px);
 }
@@ -2480,6 +2449,10 @@ th {
 }
 .admin-tab.is-active {
   color: var(--accent);
+  font-weight: 700;
+}
+:root[data-theme="dark"] .admin-tab.is-active {
+  color: #9be87a;
 }
 .admin-tab-slider {
   position: absolute;

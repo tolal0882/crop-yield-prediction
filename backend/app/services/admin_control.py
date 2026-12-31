@@ -36,6 +36,7 @@ SETTING_VALIDATION_ISSUES = "admin:validation_issues"
 SETTING_VALIDATION_STATUS = "admin:validation_status"
 SETTING_BACKUP_HISTORY = "admin:backup_history"
 SETTING_BACKUP_SCHEDULE = "admin:backup_schedule"
+SETTING_PROVENANCE = "admin:data_provenance"
 
 DEFAULT_QAQC_CONFIG: dict[str, Any] = {
     "policies": [
@@ -993,4 +994,18 @@ def admin_export_entity(
         content=buf.getvalue().encode("utf-8"),
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="yieldlab-{entity}.csv"'},
+    )
+
+
+# ---------------------------------------------------------------------------
+# 10. SHA-256 Data Provenance Manifest
+# ---------------------------------------------------------------------------
+
+@router.get("/provenance")
+def admin_get_provenance(db=Depends(database), user=Depends(principal)):
+    require(user, "admin")
+    return _get_setting(
+        db,
+        SETTING_PROVENANCE,
+        {"algorithm": "SHA-256", "sources": [], "records": {}},
     )
