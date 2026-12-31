@@ -2320,3 +2320,93 @@ th {
     border-radius: 20px;
   }
 }
+
+/* Administration — position-based users, roles matrix, farm access */
+.admin-user-grid,
+.admin-assign-grid {
+  grid-template-columns: 1fr;
+}
+.admin-role-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--tint);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 660;
+  white-space: nowrap;
+}
+.admin-cell-stack {
+  display: grid;
+  gap: 2px;
+}
+.admin-cell-stack small {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.admin-password-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.admin-password-box input {
+  padding-right: 40px;
+}
+.admin-matrix {
+  width: 100%;
+  border-collapse: collapse;
+}
+.admin-matrix th {
+  text-align: center;
+  font-size: 12px;
+  white-space: normal;
+  min-width: 96px;
+}
+.admin-matrix th:first-child {
+  text-align: left;
+  min-width: 240px;
+}
+.admin-matrix-role {
+  white-space: normal;
+  max-width: 320px;
+}
+.admin-matrix-role strong {
+  display: block;
+  font-size: 13.5px;
+}
+.admin-matrix-role small {
+  display: block;
+  font-size: 11.5px;
+  color: var(--muted);
+  margin-top: 2px;
+  line-height: 1.35;
+}
+.admin-matrix-cell {
+  text-align: center;
+  overflow: visible;
+}
+.admin-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  min-width: 28px;
+  min-height: 28px;
+}
+.admin-check input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  min-height: 17px;
+  padding: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.admin-check.is-locked {
+  opacity: 0.72;
+  cursor: not-allowed;
+}
+.admin-check.is-locked input[type="checkbox"] {
+  cursor: not-allowed;
+}

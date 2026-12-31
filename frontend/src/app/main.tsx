@@ -44,6 +44,7 @@ import {
   type WorkspaceModule,
 } from "../features/catalog";
 import { Dashboard } from "../features/Dashboard";
+import { AdministrationModule } from "../features/administration/AdministrationModule";
 import { FarmManagementModule } from "../features/farm-management/FarmManagementModule";
 import { SignIn } from "../features/LoginPage";
 import {
@@ -89,6 +90,8 @@ function ModulePage({ module, user }: { module: WorkspaceModule; user: User }) {
   if (module.route === "/") return <Dashboard />;
   if (module.route === "/farm-management")
     return <FarmManagementModule user={user} />;
+  if (module.route === "/administration")
+    return <AdministrationModule user={user} />;
 
   return (
     <>

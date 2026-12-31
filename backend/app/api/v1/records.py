@@ -294,6 +294,9 @@ def create_user(body: UserInput, db=Depends(database), user=Depends(principal)):
     if not (3 <= len(email) <= 254 and "@" in email and 12 <= len(body.password) <= 256
             and 1 <= len(body.name.strip()) <= 160):
         raise HTTPException(422, "Enter an email, a name and a password of at least 12 characters")
+    role = db.scalar(select(s.roles.c.name).where(s.roles.c.id == body.role_id))
+    if not role:
+        raise HTTPException(422, "Role does not exist")
     try:
         with db.begin_nested():
             record = db.execute(s.users.insert().values(email=email, name=body.name.strip(),
@@ -353,3 +356,41 @@ def update_user(record_id: int, body: UserUpdate, db=Depends(database), user=Dep
     except IntegrityError:
         raise HTTPException(409, "Email conflicts with an existing record") from None
     return dict(row)
+
+
+@router.delete("/role-permissions/{record_id}", status_code=204)
+def delete_role_permission(record_id: int, db=Depends(database), user=Depends(principal)):
+    require(user, "admin")
+    row = db.execute(
+        select(
+            s.role_permissions.c.id,
+            s.roles.c.name.label("role"),
+            s.permissions.c.name.label("permission"),
+        )
+        .select_from(
+            s.role_permissions
+            .join(s.roles, s.role_permissions.c.role_id == s.roles.c.id)
+            .join(s.permissions, s.role_permissions.c.permission_id == s.permissions.c.id)
+        )
+        .where(s.role_permissions.c.id == record_id)
+    ).mappings().first()
+    if row is None:
+        raise HTTPException(404, "Role permission not found")
+    if row["role"] == "administrator" and row["permission"] == "admin":
+        raise HTTPException(409, "Administrator role must retain admin permission")
+    with db.begin_nested():
+        db.execute(s.role_permissions.delete().where(s.role_permissions.c.id == record_id))
+        audit(db, user, "delete", s.role_permissions, record_id)
+
+
+@router.delete("/farm-access/{record_id}", status_code=204)
+def delete_farm_access(record_id: int, db=Depends(database), user=Depends(principal)):
+    require(user, "admin")
+    row = db.execute(
+        select(s.farm_access.c.id, s.farm_access.c.farm_id).where(s.farm_access.c.id == record_id)
+    ).mappings().first()
+    if row is None:
+        raise HTTPException(404, "Farm access record not found")
+    with db.begin_nested():
+        db.execute(s.farm_access.delete().where(s.farm_access.c.id == record_id))
+        audit(db, user, "delete", s.farm_access, record_id, row["farm_id"])

@@ -200,3 +200,55 @@ def test_database_url_normalization():
         == "postgresql+psycopg://u:p@h:6543/db?sslmode=require"
     )
     assert Settings(database_url="sqlite:///tmp.db").database_url == "sqlite:///tmp.db"
+
+
+def test_admin_user_roles_and_farm_access(application):
+    client, password = application
+    assert login(client, "admin", password).status_code == 200
+    roles = {row["name"]: row["id"] for row in client.get("/api/v1/roles").json()}
+    permissions = {row["name"]: row["id"] for row in client.get("/api/v1/permissions").json()}
+
+    assert client.post("/api/v1/users", json={
+        "email": "badrole@test.invalid",
+        "name": "Invalid Role",
+        "password": "secure-passphrase-123",
+        "role_id": 99999,
+    }).status_code == 422
+
+    created = client.post("/api/v1/users", json={
+        "email": "manager@test.invalid",
+        "name": "Field Manager",
+        "password": "secure-passphrase-123",
+        "role_id": roles["farm_manager"],
+    })
+    assert created.status_code == 201
+    user_id = created.json()["id"]
+
+    updated = client.put(f"/api/v1/users/{user_id}", json={
+        "email": "manager@test.invalid",
+        "name": "Senior Agronomist",
+        "role_id": roles["agronomist"],
+        "active": False,
+    })
+    assert updated.status_code == 200
+    assert updated.json()["name"] == "Senior Agronomist"
+    assert updated.json()["role_id"] == roles["agronomist"]
+    assert updated.json()["active"] is False
+
+    mappings = client.get("/api/v1/role-permissions").json()
+    admin_grant = next(
+        m for m in mappings
+        if m["role_id"] == roles["administrator"] and m["permission_id"] == permissions["admin"]
+    )
+    assert client.delete(f"/api/v1/role-permissions/{admin_grant['id']}").status_code == 409
+
+    added_rp = client.post("/api/v1/role-permissions", json={
+        "role_id": roles["viewer"],
+        "permission_id": permissions["observe"],
+    })
+    assert added_rp.status_code == 201
+    assert client.delete(f"/api/v1/role-permissions/{added_rp.json()['id']}").status_code == 204
+
+    granted = client.post("/api/v1/farm-access", json={"farm_id": 2, "user_id": user_id})
+    assert granted.status_code == 201
+    assert client.delete(f"/api/v1/farm-access/{granted.json()['id']}").status_code == 204
