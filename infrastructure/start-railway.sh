@@ -4,9 +4,9 @@ set -eu
 mkdir -p /srv/yieldlab/data/processed
 
 attempt=1
-until alembic -c backend/alembic.ini upgrade head; do
+until python -m app.core.ensure_db && alembic -c backend/alembic.ini upgrade head; do
   if [ "$attempt" -ge 10 ]; then
-    echo "Database migration failed after $attempt attempts" >&2
+    echo "Database initialization failed after $attempt attempts" >&2
     exit 1
   fi
   echo "Waiting for database (attempt $attempt/10)..."

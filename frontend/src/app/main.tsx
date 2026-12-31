@@ -59,7 +59,7 @@ import {
 import { Choice, readable, Records, useRecords } from "../features/Records";
 import { Empty, ErrorMessage, Loading } from "../components/glass/Feedback";
 import { HeadingLevel } from "../components/glass/PageTitle";
-import wordmark from "../assets/yieldlab-wordmark.png";
+import { websiteLogo as wordmark } from "../assets/logo";
 import "../styles/app.css";
 
 const client = new QueryClient({

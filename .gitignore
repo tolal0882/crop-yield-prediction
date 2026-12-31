@@ -1,5 +1,14 @@
 .DS_Store
+Thumbs.db
 .env
+.env.*
+!.env.example
+*.log
+.vscode/
+.idea/
+.cursor/
+.claude/
+AGENTS.md
 .venv/
 __pycache__/
 .pytest_cache/
@@ -22,7 +31,6 @@ data/processed/*
 data/processed/legacy/*
 data/external/*
 references/*
-!**/.gitkeep
 Crop-Yield-Prediction/
 *.xlsx
 *.pdf
