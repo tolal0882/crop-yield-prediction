@@ -3,7 +3,9 @@ import { expect, test } from "@playwright/test";
 test("sign in, filter, open training and sign out", async ({ page }, info) => {
   await page.goto("/");
   await page.getByLabel("Email").fill("playwright@test.invalid");
-  await page.getByLabel("Password").fill("playwright-local-fixture");
+  await page
+    .getByLabel("Password", { exact: true })
+    .fill("playwright-local-fixture");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Farm overview" }),
@@ -51,7 +53,9 @@ test("creates a farm location through the record form", async ({
 }, info) => {
   await page.goto("/locations");
   await page.getByLabel("Email").fill("playwright@test.invalid");
-  await page.getByLabel("Password").fill("playwright-local-fixture");
+  await page
+    .getByLabel("Password", { exact: true })
+    .fill("playwright-local-fixture");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Farm locations" }),

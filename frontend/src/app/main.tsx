@@ -17,9 +17,6 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
 import {
   Bell,
   ChevronRight,
@@ -49,6 +46,7 @@ import {
   type WorkspaceModule,
 } from "../features/catalog";
 import { Dashboard } from "../features/Dashboard";
+import { SignIn } from "../features/LoginPage";
 import {
   Analytics,
   Import,
@@ -57,127 +55,14 @@ import {
   WeatherImpact,
 } from "../features/Workflows";
 import { Choice, readable, Records, useRecords } from "../features/Records";
+import { Brand } from "../components/Brand";
 import { Empty, ErrorMessage, Loading } from "../components/glass/Feedback";
 import { HeadingLevel } from "../components/glass/PageTitle";
-import { websiteLogo as wordmark } from "../assets/logo";
 import "../styles/app.css";
 
 const client = new QueryClient({
   defaultOptions: { queries: { retry: false, staleTime: 3_000 } },
 });
-const credentials = z.object({
-  email: z.string().email("Enter a valid email address."),
-  password: z.string().min(1, "Enter your password."),
-});
-
-function Brand() {
-  return (
-    <Link to="/" className="brand" aria-label="YieldLab Cambodia home">
-      <span className="brand-wordmark">
-        <img src={wordmark} alt="" width={2169} height={725} />
-      </span>
-    </Link>
-  );
-}
-
-function SignIn() {
-  const data = useQueryClient();
-  const navigate = useNavigate();
-  const clearFilters = useWorkspace((state) => state.clear);
-  const form = useForm<z.infer<typeof credentials>>({
-    resolver: zodResolver(credentials),
-  });
-  const signIn = useMutation({
-    mutationFn: (body: z.infer<typeof credentials>) =>
-      post("/auth/login", body),
-    onSuccess: () => {
-      void data.invalidateQueries({ queryKey: ["me"] });
-    },
-  });
-  const demoAvailability = useQuery({
-    queryKey: ["demo-availability"],
-    queryFn: () => api<{ enabled: boolean }>("/auth/demo"),
-  });
-  const demoSignIn = useMutation({
-    mutationFn: () => post<void>("/auth/demo"),
-    onSuccess: () => {
-      clearFilters();
-      navigate("/", { replace: true });
-      void data.invalidateQueries({ queryKey: ["me"] });
-    },
-  });
-  const signingIn = signIn.isPending || demoSignIn.isPending;
-  return (
-    <main className="signin">
-      <section className="signin-art">
-        <Brand />
-        <div>
-          <p>PURSAT, CAMBODIA</p>
-          <h1>Agricultural intelligence for Cambodia</h1>
-          <p>Field monitoring, harvest records, and yield forecasting.</p>
-        </div>
-        <div className="field-lines" aria-hidden="true" />
-      </section>
-      <section className="signin-content">
-        <form
-          className="glass panel login"
-          onSubmit={form.handleSubmit((body) => {
-            if (!signingIn) {
-              demoSignIn.reset();
-              signIn.mutate(body);
-            }
-          })}
-        >
-          <h2>Sign in to YieldLab</h2>
-          <label>
-            Email
-            <input
-              type="email"
-              autoComplete="username"
-              {...form.register("email")}
-            />
-          </label>
-          {form.formState.errors.email && (
-            <ErrorMessage
-              error={new Error(form.formState.errors.email.message)}
-            />
-          )}
-          <label>
-            Password
-            <input
-              type="password"
-              autoComplete="current-password"
-              {...form.register("password")}
-            />
-          </label>
-          {form.formState.errors.password && (
-            <ErrorMessage
-              error={new Error(form.formState.errors.password.message)}
-            />
-          )}
-          {signIn.isError && <ErrorMessage error={signIn.error} />}
-          <button className="button" disabled={signingIn}>
-            {signIn.isPending ? "Signing in…" : "Sign in"}
-          </button>
-          {demoAvailability.data?.enabled && (
-            <button
-              type="button"
-              className="button secondary"
-              disabled={signingIn}
-              onClick={() => {
-                signIn.reset();
-                demoSignIn.mutate();
-              }}
-            >
-              {demoSignIn.isPending ? "Opening demo…" : "Try demo account"}
-            </button>
-          )}
-          {demoSignIn.isError && <ErrorMessage error={demoSignIn.error} />}
-        </form>
-      </section>
-    </main>
-  );
-}
 
 const choices = {
   farm_id: "farms",
@@ -404,9 +289,6 @@ function Shell({ user }: { user: User }) {
     queryFn: () => api<RecordRow[]>("/alerts?limit=6"),
     enabled: panel === "notifications",
   });
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-  }, [theme]);
   useEffect(() => {
     setMobile(false);
     setPanel("");
@@ -693,10 +575,14 @@ function Shell({ user }: { user: User }) {
 }
 
 function App() {
+  const theme = useWorkspace((state) => state.theme);
   const me = useQuery({
     queryKey: ["me"],
     queryFn: () => api<User>("/auth/me"),
   });
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
   if (me.isPending)
     return (
       <main className="initial-state">
