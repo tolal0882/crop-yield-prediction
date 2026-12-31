@@ -62,8 +62,16 @@ test("admin signs in, navigates 10-page console, and signs out", async ({
     page.getByRole("heading", { name: "Backup & Recovery", level: 1 }),
   ).toBeVisible();
 
-  await page.getByRole("button", { name: "User profile" }).click();
-  await page.getByRole("button", { name: "Sign out" }).click();
+  if (info.project.name === "mobile") {
+    await page.getByRole("button", { name: "Open navigation" }).click();
+  }
+  const sidebar = page.getByRole("complementary", { name: "Main navigation" });
+  await expect(sidebar.getByLabel("User profile")).toBeVisible();
+  await expect(sidebar.getByRole("button", { name: "Sign out" })).toHaveCSS(
+    "backdrop-filter",
+    /blur/,
+  );
+  await sidebar.getByRole("button", { name: "Sign out" }).click();
   await expect(
     page.getByRole("heading", { name: "Sign in to YieldLab" }),
   ).toBeVisible();
@@ -151,8 +159,16 @@ test("opens the demo and uses sliding Farm management tabs", async ({
   await page.goBack();
   await expect(page.getByRole("tabpanel", { name: "Farms" })).toBeVisible();
 
-  await page.getByRole("button", { name: "User profile" }).click();
-  await page.getByRole("button", { name: "Sign out" }).click();
+  if (info.project.name === "mobile") {
+    await page.getByRole("button", { name: "Open navigation" }).click();
+  }
+  const sidebar = page.getByRole("complementary", { name: "Main navigation" });
+  await expect(sidebar.getByLabel("User profile")).toBeVisible();
+  await expect(sidebar.getByRole("button", { name: "Sign out" })).toHaveCSS(
+    "backdrop-filter",
+    /blur/,
+  );
+  await sidebar.getByRole("button", { name: "Sign out" }).click();
   await expect(
     page.getByRole("button", { name: "Try demo account" }),
   ).toBeVisible();

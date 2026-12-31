@@ -293,6 +293,9 @@ function Shell({ user }: { user: User }) {
             </button>
           )}
         </div>
+        <div className="sidebar-section-label">
+          {isAdmin ? "Admin Console" : "Workspace"}
+        </div>
         <nav aria-label="Workspace modules">
           {sidebarItems.map(({ title, icon: Icon, route }) => (
             <NavLink
@@ -304,16 +307,40 @@ function Shell({ user }: { user: User }) {
               aria-label={title}
               onClick={() => setMobile(false)}
             >
-              <Icon size={19} aria-hidden="true" />
+              <Icon size={20} aria-hidden="true" />
               <span>{title}</span>
             </NavLink>
           ))}
         </nav>
-        <div className="sidebar-footer">
-          <span className="dot" />
-          <span>
-            {isAdmin ? "Administrator console" : "Agriculture workspace"}
-          </span>
+        <div className="sidebar-account">
+          <div
+            className="sidebar-profile"
+            aria-label="User profile"
+            title={`${user.name} · ${readable(user.role)} (${user.email})`}
+          >
+            <span className="sidebar-avatar" aria-hidden="true">
+              {user.name.slice(0, 2).toUpperCase()}
+              <i className="sidebar-avatar-dot" />
+            </span>
+            <div className="sidebar-profile-meta">
+              <strong>{user.name}</strong>
+              <small>
+                {readable(user.role)} · {user.email}
+              </small>
+            </div>
+          </div>
+          {logout.isError && <ErrorMessage error={logout.error} />}
+          <button
+            type="button"
+            className="sidebar-signout"
+            aria-label="Sign out"
+            title="Sign out"
+            disabled={logout.isPending}
+            onClick={() => logout.mutate()}
+          >
+            <LogOut size={18} aria-hidden="true" />
+            <span>{logout.isPending ? "Signing out…" : "Sign out"}</span>
+          </button>
         </div>
       </aside>
       <div className="workspace">
@@ -333,7 +360,7 @@ function Shell({ user }: { user: User }) {
               <Menu size={21} />
             </button>
             <div className="search-wrap">
-              <Search size={17} />
+              <Search size={18} />
               <input
                 aria-label="Search pages"
                 placeholder="Search"
@@ -385,7 +412,7 @@ function Shell({ user }: { user: User }) {
                 aria-controls="workspace-filters"
                 onClick={() => togglePanel("filters")}
               >
-                <SlidersHorizontal size={17} />
+                <SlidersHorizontal size={18} />
                 <span className="filter-label">Filters</span>
                 {filterCount > 0 && (
                   <span className="filter-count" aria-hidden="true">
@@ -401,15 +428,7 @@ function Shell({ user }: { user: User }) {
                 aria-expanded={panel === "notifications"}
                 onClick={() => togglePanel("notifications")}
               >
-                <Bell size={19} />
-              </button>
-              <button
-                className="avatar"
-                aria-label="User profile"
-                aria-expanded={panel === "profile"}
-                onClick={() => togglePanel("profile")}
-              >
-                {user.name.slice(0, 2).toUpperCase()}
+                <Bell size={20} />
               </button>
             </div>
             {panel === "notifications" && (
@@ -432,21 +451,6 @@ function Shell({ user }: { user: User }) {
                 ) : (
                   <p>No alerts in your workspace.</p>
                 )}
-              </section>
-            )}
-            {panel === "profile" && (
-              <section className="popover glass">
-                <h2>{user.name}</h2>
-                <p>
-                  {user.email} · {readable(user.role)}
-                </p>
-                <button
-                  className="button secondary"
-                  onClick={() => logout.mutate()}
-                >
-                  <LogOut size={16} /> Sign out
-                </button>
-                {logout.isError && <ErrorMessage error={logout.error} />}
               </section>
             )}
           </header>
