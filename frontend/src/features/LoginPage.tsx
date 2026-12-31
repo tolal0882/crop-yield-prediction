@@ -71,11 +71,6 @@ export function SignIn() {
         <div className="signin-grain" />
       </div>
 
-      <header className="signin-topbar">
-        <Brand className="signin-brand" />
-        <ThemeToggle variant="pill" />
-      </header>
-
       <div className="signin-layout">
         <motion.section
           className="signin-showcase"
@@ -85,12 +80,12 @@ export function SignIn() {
         >
           <p className="signin-eyebrow">
             <span className="eyebrow-dot" aria-hidden="true" />
-            PURSAT PROVINCE · CAMBODIA
+            CAMBODIA · MULTI-CROP AI PLATFORM
           </p>
           <h1>Agricultural intelligence, grounded in the field.</h1>
           <p className="signin-lead">
-            Multi-crop field monitoring, QA/QC logs, verified harvest tracking,
-            and cutoff-specific yield experiments in one workspace.
+            Multi-crop farm management, weather &amp; soil signals, verified
+            harvests, and cutoff-aware AI yield forecasts across Cambodia.
           </p>
           <LoginScene3D />
         </motion.section>
@@ -116,6 +111,10 @@ export function SignIn() {
             })}
           >
             <div className="login-sheen" aria-hidden="true" />
+            <div className="login-card-bar">
+              <Brand className="login-card-brand" />
+              <ThemeToggle variant="pill" />
+            </div>
             <div className="login-header">
               <h2>Sign in to YieldLab</h2>
               <p>Access your farm records, trials, and harvest analytics.</p>
@@ -214,7 +213,7 @@ export function SignIn() {
       </div>
 
       <footer className="signin-footer">
-        <span>YieldLab Cambodia · Royal University of Phnom Penh</span>
+        <span>YieldLab Cambodia · Multi-Crop Agricultural Intelligence</span>
       </footer>
     </main>
   );
