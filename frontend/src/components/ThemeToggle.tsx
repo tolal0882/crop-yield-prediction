@@ -5,6 +5,7 @@ import { useWorkspace } from "../stores/workspace";
 
 type ViewTransitionLike = {
   ready: Promise<void>;
+  finished: Promise<void>;
 };
 
 type ViewTransitionDocument = Document & {
@@ -12,6 +13,7 @@ type ViewTransitionDocument = Document & {
 };
 
 let fallbackTimer: number | undefined;
+let transitionSeq = 0;
 
 export function ThemeToggle({
   variant = "icon",
@@ -21,7 +23,7 @@ export function ThemeToggle({
   const { theme, setTheme } = useWorkspace();
   const reduceMotion = useReducedMotion();
 
-  function handleToggle(event: React.MouseEvent<HTMLButtonElement>) {
+  function handleToggle() {
     const root = document.documentElement;
     const nextTheme = theme === "light" ? "dark" : "light";
     const prefersReduced =
@@ -36,13 +38,9 @@ export function ThemeToggle({
 
     const doc = document as ViewTransitionDocument;
     if (typeof doc.startViewTransition === "function") {
-      const rect = event.currentTarget.getBoundingClientRect();
-      const x = event.clientX > 0 ? event.clientX : rect.left + rect.width / 2;
-      const y = event.clientY > 0 ? event.clientY : rect.top + rect.height / 2;
-      const endRadius = Math.hypot(
-        Math.max(x, window.innerWidth - x),
-        Math.max(y, window.innerHeight - y),
-      );
+      const seq = ++transitionSeq;
+      root.dataset.themeTransition =
+        nextTheme === "dark" ? "to-dark" : "to-light";
 
       const transition = doc.startViewTransition(() => {
         root.dataset.theme = nextTheme;
@@ -51,23 +49,11 @@ export function ThemeToggle({
         });
       });
 
-      transition.ready
-        .then(() => {
-          root.animate(
-            {
-              clipPath: [
-                `circle(0px at ${x}px ${y}px)`,
-                `circle(${endRadius}px at ${x}px ${y}px)`,
-              ],
-            },
-            {
-              duration: 560,
-              easing: "cubic-bezier(0.22, 1, 0.36, 1)",
-              pseudoElement: "::view-transition-new(root)",
-            },
-          );
-        })
-        .catch(() => {});
+      transition.finished.finally(() => {
+        if (seq === transitionSeq) {
+          delete root.dataset.themeTransition;
+        }
+      });
       return;
     }
 
@@ -77,7 +63,7 @@ export function ThemeToggle({
     setTheme();
     fallbackTimer = window.setTimeout(() => {
       root.classList.remove("theme-transitioning");
-    }, 460);
+    }, 1150);
   }
 
   const iconSize = variant === "pill" ? 16 : 19;
@@ -100,13 +86,17 @@ export function ThemeToggle({
             key={theme}
             className="theme-icon-inner"
             initial={
-              reduceMotion ? false : { opacity: 0, rotate: -70, scale: 0.6 }
+              reduceMotion
+                ? false
+                : { opacity: 0, y: 10, rotate: -110, scale: 0.55 }
             }
-            animate={{ opacity: 1, rotate: 0, scale: 1 }}
+            animate={{ opacity: 1, y: 0, rotate: 0, scale: 1 }}
             exit={
-              reduceMotion ? undefined : { opacity: 0, rotate: 70, scale: 0.6 }
+              reduceMotion
+                ? undefined
+                : { opacity: 0, y: -10, rotate: 110, scale: 0.55 }
             }
-            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
           >
             {theme === "light" ? (
               <Moon size={iconSize} />
@@ -118,7 +108,18 @@ export function ThemeToggle({
       </span>
       {variant === "pill" && (
         <span className="theme-pill-label">
-          {theme === "light" ? "Dark" : "Light"}
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.span
+              key={theme}
+              className="theme-pill-text"
+              initial={reduceMotion ? false : { opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={reduceMotion ? undefined : { opacity: 0, y: -8 }}
+              transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+            >
+              {theme === "light" ? "Dark" : "Light"}
+            </motion.span>
+          </AnimatePresence>
         </span>
       )}
     </button>
