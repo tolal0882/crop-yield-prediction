@@ -44,6 +44,7 @@ import {
   type WorkspaceModule,
 } from "../features/catalog";
 import { Dashboard } from "../features/Dashboard";
+import { FarmManagementModule } from "../features/farm-management/FarmManagementModule";
 import { SignIn } from "../features/LoginPage";
 import {
   Analytics,
@@ -52,8 +53,9 @@ import {
   Training,
   WeatherImpact,
 } from "../features/Workflows";
-import { Choice, readable, Records, useRecords } from "../features/Records";
+import { readable, Records } from "../features/Records";
 import { Brand } from "../components/Brand";
+import { GlobalFilters } from "../components/GlobalFilters";
 import { ThemeToggle } from "../components/ThemeToggle";
 import { Empty, ErrorMessage, Loading } from "../components/glass/Feedback";
 import { HeadingLevel } from "../components/glass/PageTitle";
@@ -62,129 +64,6 @@ import "../styles/app.css";
 const client = new QueryClient({
   defaultOptions: { queries: { retry: false, staleTime: 3_000 } },
 });
-
-const choices = {
-  farm_id: "farms",
-  crop_id: "crops",
-  variety_id: "varieties",
-  zone_id: "zones",
-  block_id: "blocks",
-  batch_id: "batches",
-  stage_id: "stages",
-};
-const filterNames: Record<string, string> = {
-  farm_id: "Farm",
-  crop_id: "Crop",
-  variety_id: "Variety",
-  zone_id: "Zone",
-  block_id: "Block",
-  batch_id: "Planting batch",
-  stage_id: "Growth stage",
-  planted_on: "Planting date",
-  year: "Production year",
-  target: "Prediction target",
-  date_start: "Start date",
-  date_end: "End date",
-};
-
-function FilterPanel({ onClose }: { onClose: () => void }) {
-  const { filters, filter, clear } = useWorkspace();
-  const locations = useRecords("locations");
-  const cycles = useRecords("cycles");
-  return (
-    <section
-      id="workspace-filters"
-      className="glass panel filters-panel"
-      aria-labelledby="workspace-filters-title"
-    >
-      <div className="panel-heading">
-        <h2 id="workspace-filters-title">Global filters</h2>
-        <div className="filter-actions">
-          <button className="button secondary" onClick={clear}>
-            Clear filters
-          </button>
-          <button
-            className="icon-button"
-            aria-label="Close filters"
-            onClick={onClose}
-          >
-            <X size={17} />
-          </button>
-        </div>
-      </div>
-      <div className="form-grid">
-        {Object.entries(choices).map(([key, resource]) => (
-          <label key={key}>
-            {filterNames[key]}
-            <Choice
-              label={filterNames[key]}
-              resource={resource}
-              value={filters[key] ?? ""}
-              change={(value) => filter(key, value)}
-            />
-          </label>
-        ))}
-        {["country", "province", "district", "season", "year"].map((key) => {
-          const data =
-            key === "season" || key === "year" ? cycles.data : locations.data;
-          const values = [
-            ...new Set(
-              (data ?? []).flatMap((row) =>
-                row[key] == null ? [] : [String(row[key])],
-              ),
-            ),
-          ].sort();
-          return (
-            <label key={key}>
-              {filterNames[key] || readable(key)}
-              <select
-                value={filters[key] || ""}
-                onChange={(event) => filter(key, event.target.value)}
-              >
-                <option value="">All</option>
-                {values.map((value) => (
-                  <option key={value}>{value}</option>
-                ))}
-              </select>
-            </label>
-          );
-        })}
-        <label>
-          Prediction target
-          <select
-            value={filters.target || ""}
-            onChange={(event) => filter("target", event.target.value)}
-          >
-            <option value="">All</option>
-            {[
-              "first_harvest_kg",
-              "second_harvest_kg",
-              "cumulative_kg",
-              "harvest_start_dat",
-              "yield_per_plant",
-              "yield_per_hectare",
-              "marketable_kg",
-            ].map((target) => (
-              <option key={target} value={target}>
-                {readable(target)}
-              </option>
-            ))}
-          </select>
-        </label>
-        {["planted_on", "date_start", "date_end"].map((key) => (
-          <label key={key}>
-            {filterNames[key]}
-            <input
-              type="date"
-              value={filters[key] || ""}
-              onChange={(event) => filter(key, event.target.value)}
-            />
-          </label>
-        ))}
-      </div>
-    </section>
-  );
-}
 
 const groups: Record<string, string> = {
   "/historical": "date",
@@ -208,6 +87,8 @@ function Content({ page, user }: { page: Page; user: User }) {
 
 function ModulePage({ module, user }: { module: WorkspaceModule; user: User }) {
   if (module.route === "/") return <Dashboard />;
+  if (module.route === "/farm-management")
+    return <FarmManagementModule user={user} />;
 
   return (
     <>
@@ -507,7 +388,7 @@ function Shell({ user }: { user: User }) {
               </section>
             )}
           </header>
-          {panel === "filters" && <FilterPanel onClose={closeFilters} />}
+          {panel === "filters" && <GlobalFilters onClose={closeFilters} />}
         </div>
         <main className="content">
           {user.demo && (

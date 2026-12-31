@@ -188,7 +188,15 @@ def predict(body: PredictionInput, db=Depends(database), user=Depends(principal)
     batch = get(db, user, s.batches, body.batch_id)
     variety = get(db, user, s.varieties, batch["variety_id"])
     crop = get(db, user, s.crops, variety["crop_id"])
-    cutoff = batch["planted_on"] + timedelta(days=body.cutoff_dat)
+    if body.cutoff_dat >= 0:
+        reference_date = batch["transplanted_on"] or batch["planted_on"]
+        if reference_date is None:
+            raise HTTPException(422, "In-season prediction requires an actual planting or transplanting date")
+    else:
+        reference_date = batch["planned_planting_date"] or batch["planted_on"] or batch["transplanted_on"]
+        if reference_date is None:
+            raise HTTPException(422, "Pre-season prediction requires a planned planting date")
+    cutoff = reference_date + timedelta(days=body.cutoff_dat)
     if cutoff > now().date():
         raise HTTPException(422, "Forecast cutoff is in the future")
     model = db.execute(select(s.models).where(s.models.c.farm_id == batch["farm_id"],
@@ -202,7 +210,7 @@ def predict(body: PredictionInput, db=Depends(database), user=Depends(principal)
         matching = db.execute(select(table).where(table.c.batch_id == batch["id"],
             table.c.farm_id == batch["farm_id"], table.c.available_on <= cutoff)).mappings().all()
         events.append(matching)
-    features = aggregate(batch["planted_on"], body.cutoff_dat, events[0], events[1], crop["base_temperature_c"], events[2])
+    features = aggregate(reference_date, body.cutoff_dat, events[0], events[1], crop["base_temperature_c"], events[2])
     artifact = joblib.load(settings.artifact_dir / model["artifact"])
     try:
         value = float(predict_values(artifact["estimator"], matrix([features]))[0])

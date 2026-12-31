@@ -1,6 +1,6 @@
 from sqlalchemy import (
     JSON, Boolean, CheckConstraint, Column, Date, DateTime, Float, ForeignKey,
-    Integer, MetaData, String, Table, UniqueConstraint, func, true,
+    Index, Integer, MetaData, String, Table, UniqueConstraint, func, true,
 )
 
 metadata = MetaData()
@@ -33,24 +33,126 @@ users = table("users", Column("email", String(254), unique=True, nullable=False)
 sessions = table("sessions", ref("user_id", "users"),
                  Column("token_hash", String(64), unique=True, nullable=False),
                  field("expires_at", DateTime))
-locations = table("locations", field("country"), field("province"), field("district", optional=True),
-                  field("latitude", Float, optional=True), field("longitude", Float, optional=True),
-                  CheckConstraint("latitude BETWEEN -90 AND 90"), CheckConstraint("longitude BETWEEN -180 AND 180"))
-farms = table("farms", field("name"), ref("location_id", "locations"))
+locations = table(
+    "locations",
+    field("country"),
+    field("province"),
+    field("district", optional=True),
+    field("commune", optional=True),
+    field("village", optional=True),
+    field("latitude", Float, optional=True),
+    field("longitude", Float, optional=True),
+    field("elevation_m", Float, optional=True),
+    field("boundary_geojson", JSON, optional=True),
+    field("data_source", optional=True),
+    Column("status", String(40), nullable=False, server_default="active", index=True),
+    field("archived_at", DateTime, optional=True),
+    CheckConstraint("latitude BETWEEN -90 AND 90"),
+    CheckConstraint("longitude BETWEEN -180 AND 180"),
+    Index("ix_locations_country_province_district", "country", "province", "district"),
+)
+farms = table(
+    "farms",
+    Column("code", String(64), nullable=True, unique=True),
+    field("name"),
+    field("farm_type", String(80), optional=True),
+    field("total_area_ha", Float, optional=True),
+    ref("manager_user_id", "users", optional=True),
+    ref("location_id", "locations"),
+    field("description", String(2000), optional=True),
+    Column("status", String(40), nullable=False, server_default="active", index=True),
+    field("registered_on", Date, optional=True),
+    field("boundary_geojson", JSON, optional=True),
+    field("archived_at", DateTime, optional=True),
+    CheckConstraint("total_area_ha > 0", name="ck_farms_total_area_positive"),
+)
 farm_access = scoped("farm_access", ref("user_id", "users"), UniqueConstraint("farm_id", "user_id"))
-zones = scoped("zones", field("name"), UniqueConstraint("farm_id", "name"))
-blocks = scoped("blocks", ref("zone_id", "zones"), field("name"), field("area_ha", Float, optional=True),
-                UniqueConstraint("zone_id", "name"), CheckConstraint("area_ha > 0"))
+zones = scoped(
+    "zones",
+    field("code", String(64), optional=True),
+    field("name"),
+    field("area_ha", Float, optional=True),
+    field("description", String(2000), optional=True),
+    field("boundary_geojson", JSON, optional=True),
+    Column("status", String(40), nullable=False, server_default="active", index=True),
+    field("archived_at", DateTime, optional=True),
+    UniqueConstraint("farm_id", "name"),
+    UniqueConstraint("farm_id", "code", name="uq_zones_farm_code"),
+    CheckConstraint("area_ha > 0", name="ck_zones_area_positive"),
+)
+blocks = scoped(
+    "blocks",
+    ref("zone_id", "zones"),
+    field("code", String(64), optional=True),
+    field("name"),
+    field("area_ha", Float, optional=True),
+    field("soil_type", String(120), optional=True),
+    field("irrigation_type", String(120), optional=True),
+    field("boundary_geojson", JSON, optional=True),
+    Column("status", String(40), nullable=False, server_default="active", index=True),
+    field("notes", String(2000), optional=True),
+    field("archived_at", DateTime, optional=True),
+    UniqueConstraint("zone_id", "name"),
+    UniqueConstraint("farm_id", "code", name="uq_blocks_farm_code"),
+    CheckConstraint("area_ha > 0"),
+)
 crops = table("crops", Column("name", String(160), unique=True, nullable=False),
               field("base_temperature_c", Float, optional=True))
 varieties = table("varieties", ref("crop_id", "crops"), field("name"), UniqueConstraint("crop_id", "name"))
 stages = table("stages", ref("variety_id", "varieties"), field("sequence", Integer), field("name"),
                UniqueConstraint("variety_id", "sequence"), CheckConstraint("sequence > 0"))
-cycles = scoped("cycles", field("name"), field("season"), field("year", Integer))
-batches = scoped("batches", ref("block_id", "blocks"), ref("variety_id", "varieties"),
-                 ref("cycle_id", "cycles"), field("code"), field("planted_on", Date),
-                 field("plant_count", Integer, optional=True),
-                 UniqueConstraint("block_id", "code", "planted_on"), CheckConstraint("plant_count > 0"))
+cycles = scoped(
+    "cycles",
+    field("code", String(64), optional=True),
+    field("name"),
+    field("season"),
+    field("year", Integer),
+    field("planned_start_date", Date, optional=True),
+    field("planned_end_date", Date, optional=True),
+    field("actual_start_date", Date, optional=True),
+    field("actual_end_date", Date, optional=True),
+    Column("status", String(40), nullable=False, server_default="planned", index=True),
+    field("objectives", String(2000), optional=True),
+    field("notes", String(2000), optional=True),
+    field("archived_at", DateTime, optional=True),
+    UniqueConstraint("farm_id", "code", name="uq_cycles_farm_code"),
+)
+batches = scoped(
+    "batches",
+    ref("block_id", "blocks"),
+    ref("variety_id", "varieties"),
+    ref("cycle_id", "cycles"),
+    field("code"),
+    field("planned_planting_date", Date, optional=True),
+    field("planted_on", Date, optional=True),
+    field("transplanted_on", Date, optional=True),
+    field("planted_area_ha", Float, optional=True),
+    field("plant_count", Integer, optional=True),
+    field("expected_harvest_date", Date, optional=True),
+    field("completed_on", Date, optional=True),
+    Column("status", String(40), nullable=False, server_default="planned", index=True),
+    field("notes", String(2000), optional=True),
+    field("archived_at", DateTime, optional=True),
+    UniqueConstraint("block_id", "code", "planted_on"),
+    CheckConstraint("plant_count > 0"),
+    CheckConstraint("planted_area_ha > 0", name="ck_batches_planted_area_positive"),
+    CheckConstraint("planted_on IS NOT NULL OR planned_planting_date IS NOT NULL",
+                    name="ck_batches_planting_date_present"),
+)
+farm_import_runs = table(
+    "farm_import_runs",
+    ref("farm_id", "farms", optional=True),
+    ref("user_id", "users"),
+    field("entity_type", String(40)),
+    field("filename"),
+    field("sha256", String(64)),
+    field("status", String(40)),
+    Column("total_rows", Integer, nullable=False, server_default="0"),
+    Column("inserted_rows", Integer, nullable=False, server_default="0"),
+    Column("skipped_rows", Integer, nullable=False, server_default="0"),
+    Column("error_count", Integer, nullable=False, server_default="0"),
+    field("summary", JSON),
+)
 
 
 def event(name, *columns, with_stage=False):

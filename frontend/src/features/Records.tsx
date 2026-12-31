@@ -1,5 +1,5 @@
 import { PageTitle } from "../components/glass/PageTitle";
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, Plus } from "lucide-react";
 import {
@@ -357,6 +357,9 @@ export function Records({ page, user }: { page: Page; user: User }) {
   const [offset, setOffset] = useState(0);
   const [editor, setEditor] = useState<RecordRow | "new" | null>(null);
   const client = useQueryClient();
+  useEffect(() => {
+    setOffset(0);
+  }, [filters]);
   const parameters = {
     ...filters,
     offset: String(offset),

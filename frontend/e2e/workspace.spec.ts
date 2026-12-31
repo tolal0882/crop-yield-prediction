@@ -17,12 +17,11 @@ test("sign in, filter, open training and sign out", async ({ page }, info) => {
     ),
   ).toBe(true);
   await page.getByRole("button", { name: "Filters", exact: true }).click();
-  await page
-    .getByLabel("Crop", { exact: true })
-    .selectOption({ label: "Chili · 1" });
   await expect(
     page.getByRole("heading", { name: "Global filters" }),
   ).toBeVisible();
+  await page.getByRole("combobox", { name: "Crop" }).click();
+  await page.getByRole("option", { name: /Chili/ }).click();
   if (info.project.name === "mobile") {
     await page.getByRole("button", { name: "Open navigation" }).click();
   }
@@ -48,7 +47,7 @@ test("sign in, filter, open training and sign out", async ({ page }, info) => {
   ).toBeVisible();
 });
 
-test("creates a farm location through the record form", async ({
+test("creates a farm location and full hierarchy through Farm Management", async ({
   page,
 }, info) => {
   await page.goto("/locations");
@@ -58,16 +57,27 @@ test("creates a farm location through the record form", async ({
     .fill("playwright-local-fixture");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: "Farm locations" }),
+    page.getByRole("heading", { name: "Farm locations", exact: true }),
   ).toBeVisible();
   await expect(page).toHaveURL(/\/farm-management#locations$/);
+
   const locations = page.getByRole("region", { name: "Farm locations" });
-  await locations.getByRole("button", { name: "Add record" }).click();
-  await locations.getByLabel("Country").fill("Cambodia");
-  const province = "Location fixture " + info.project.name;
-  await locations.getByLabel("Province").fill(province);
-  await locations.getByRole("button", { name: "Save record" }).click();
-  await expect(locations.getByRole("cell", { name: province })).toBeVisible();
+  await locations.getByRole("button", { name: "Add Farm Location" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add Farm Location" });
+  await dialog.getByRole("combobox", { name: "Province" }).click();
+  await page.getByRole("option", { name: /Pursat/ }).click();
+  await dialog.getByRole("combobox", { name: "District" }).click();
+  await page.getByRole("option", { name: "Krakor" }).click();
+  const village = "Village " + info.project.name;
+  await dialog.getByLabel("Village").fill(village);
+  await dialog.getByRole("button", { name: "Add location" }).click();
+  await expect(locations.getByText(village)).toBeVisible();
+
+  // Open Bulk import modal and verify templates are accessible
+  await page.getByRole("button", { name: /Bulk import/ }).click();
+  const imp = page.getByRole("dialog", { name: "Bulk import farm records" });
+  await expect(imp.getByRole("link", { name: /CSV template/ })).toBeVisible();
+  await imp.getByRole("button", { name: "Close dialog" }).click();
 });
 
 test("opens the demo and uses one Farm management page", async ({
@@ -110,9 +120,11 @@ test("opens the demo and uses one Farm management page", async ({
     await expect(page.getByRole("region", { name, exact: true })).toBeVisible();
   }
   await expect(
-    page.getByRole("cell", { name: "YieldLab Sample Farm" }),
+    page
+      .getByRole("region", { name: "Farms", exact: true })
+      .getByRole("cell", { name: "YieldLab Sample Farm" }),
   ).toBeVisible();
-  await expect(page.getByRole("button", { name: "Add record" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Add Farm" })).toHaveCount(0);
   await page
     .getByRole("navigation", { name: "On this page" })
     .getByRole("link", { name: "Blocks", exact: true })

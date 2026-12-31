@@ -3,7 +3,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field, create_model
-from sqlalchemy import JSON, String, select
+from sqlalchemy import JSON, String, or_, select
 from sqlalchemy.exc import IntegrityError
 
 from app.core.db import database
@@ -11,6 +11,7 @@ from app.models import schema as s
 from app.security.access import audit, check_farm, principal, require, scope
 
 router = APIRouter(tags=["farm and administration records"])
+FARM_MANAGEMENT_RESOURCES = {"locations", "farms", "zones", "blocks", "cycles", "batches"}
 resources = {
     "locations": (s.locations, "admin"), "farms": (s.farms, "admin"),
     "zones": (s.zones, "farm"), "blocks": (s.blocks, "farm"), "cycles": (s.cycles, "farm"),
@@ -34,11 +35,15 @@ class Filters(BaseModel):
     country: str | None = None
     province: str | None = None
     district: str | None = None
+    commune: str | None = None
+    village: str | None = None
+    location_id: int | None = None
     farm_id: int | None = None
     crop_id: int | None = None
     variety_id: int | None = None
     zone_id: int | None = None
     block_id: int | None = None
+    cycle_id: int | None = None
     batch_id: int | None = None
     planted_on: date | None = None
     year: int | None = None
@@ -46,47 +51,97 @@ class Filters(BaseModel):
     stage_id: int | None = None
     target: str | None = None
     kind: str | None = None
+    status: str | None = None
+    include_archived: bool = False
+    q: str | None = None
     date_start: date | None = None
     date_end: date | None = None
 
 
 def filtered(query, table, filters):
     direct = filters.model_dump(exclude_none=True)
-    aliases = {s.farms: "farm_id", s.crops: "crop_id", s.varieties: "variety_id", s.zones: "zone_id",
-               s.blocks: "block_id", s.batches: "batch_id", s.stages: "stage_id"}
+    include_archived = direct.pop("include_archived", False)
+    search_term = (direct.pop("q", None) or "").strip()
+
+    if "status" in table.c and not include_archived and direct.get("status") != "archived":
+        query = query.where(table.c.status != "archived")
+    if "archived_at" in table.c and not include_archived and direct.get("status") != "archived":
+        query = query.where(table.c.archived_at.is_(None))
+
+    aliases = {
+        s.locations: "location_id", s.farms: "farm_id", s.crops: "crop_id", s.varieties: "variety_id",
+        s.zones: "zone_id", s.blocks: "block_id", s.cycles: "cycle_id", s.batches: "batch_id",
+        s.stages: "stage_id",
+    }
     if aliases.get(table) in direct:
         query = query.where(table.c.id == direct[aliases[table]])
     for key, value in direct.items():
         if key in table.c:
             query = query.where(table.c[key] == value)
+
+    if search_term:
+        pattern = f"%{search_term}%"
+        searchable = [
+            table.c[col]
+            for col in ("name", "code", "description", "notes", "province", "district", "commune", "village", "season")
+            if col in table.c
+        ]
+        if searchable:
+            query = query.where(or_(*[col.ilike(pattern) for col in searchable]))
+
     if table is s.stages and filters.crop_id:
-        query = query.where(table.c.variety_id.in_(select(s.varieties.c.id).where(s.varieties.c.crop_id == filters.crop_id)))
+        query = query.where(
+            table.c.variety_id.in_(select(s.varieties.c.id).where(s.varieties.c.crop_id == filters.crop_id))
+        )
     if table is s.predictions and filters.target:
         query = query.where(table.c.model_id.in_(select(s.models.c.id).where(s.models.c.target == filters.target)))
+
     if table is s.locations:
         return query
-    locations = {key: direct[key] for key in ("country", "province", "district") if key in direct}
-    if locations and (table is s.farms or "farm_id" in table.c):
-        geographic_farms = select(s.farms.c.id).join(s.locations).filter_by(**locations)
+
+    locations_filter = {
+        key: direct[key] for key in ("country", "province", "district", "commune", "village") if key in direct
+    }
+    if "location_id" in direct and table is not s.farms and "farm_id" in table.c:
+        query = query.where(
+            table.c.farm_id.in_(select(s.farms.c.id).where(s.farms.c.location_id == direct["location_id"]))
+        )
+    if locations_filter and (table is s.farms or "farm_id" in table.c):
+        geographic_farms = select(s.farms.c.id).join(s.locations).filter_by(**locations_filter)
         key = table.c.id if table is s.farms else table.c.farm_id
         query = query.where(key.in_(geographic_farms))
+
     criteria = {
-        "crop_id": s.varieties.c.crop_id, "variety_id": s.batches.c.variety_id, "zone_id": s.blocks.c.zone_id,
-        "block_id": s.batches.c.block_id, "batch_id": s.batches.c.id, "planted_on": s.batches.c.planted_on,
-        "year": s.cycles.c.year, "season": s.cycles.c.season,
+        "crop_id": s.varieties.c.crop_id,
+        "variety_id": s.batches.c.variety_id,
+        "zone_id": s.blocks.c.zone_id,
+        "block_id": s.batches.c.block_id,
+        "cycle_id": s.batches.c.cycle_id,
+        "batch_id": s.batches.c.id,
+        "planted_on": s.batches.c.planted_on,
+        "year": s.cycles.c.year,
+        "season": s.cycles.c.season,
     }
     related = [column == direct[key] for key, column in criteria.items() if key in direct]
     if related:
-        storage = s.batches.join(s.blocks, s.batches.c.block_id == s.blocks.c.id).join(s.varieties).join(
-            s.cycles, s.batches.c.cycle_id == s.cycles.c.id)
-        links = {s.farms: s.batches.c.farm_id, s.zones: s.blocks.c.zone_id,
-                 s.blocks: s.batches.c.block_id, s.batches: s.batches.c.id}
-        # Farm structure remains visible when there is only a direct identifier filter.
-        production_filters = {"crop_id", "variety_id", "batch_id", "planted_on", "year", "season"}
+        storage = (
+            s.batches.join(s.blocks, s.batches.c.block_id == s.blocks.c.id)
+            .join(s.varieties)
+            .join(s.cycles, s.batches.c.cycle_id == s.cycles.c.id)
+        )
+        links = {
+            s.farms: s.batches.c.farm_id,
+            s.zones: s.blocks.c.zone_id,
+            s.blocks: s.batches.c.block_id,
+            s.cycles: s.batches.c.cycle_id,
+            s.batches: s.batches.c.id,
+        }
+        production_filters = {"crop_id", "variety_id", "cycle_id", "batch_id", "planted_on", "year", "season"}
         if table in links and (table is s.batches or production_filters.intersection(direct)):
             query = query.where(table.c.id.in_(select(links[table]).select_from(storage).where(*related)))
         elif "batch_id" in table.c:
             query = query.where(table.c.batch_id.in_(select(s.batches.c.id).select_from(storage).where(*related)))
+
     day = next((table.c[key] for key in ("observed_on", "planted_on", "cutoff") if key in table.c), None)
     if day is not None:
         if filters.date_start:
@@ -103,13 +158,14 @@ def response_columns(table):
 def input_schema(table):
     fields = {}
     for column in table.c:
-        if column.name in {"id", "created_at", *private}:
+        if column.name in {"id", "created_at", "archived_at", *private}:
             continue
         if isinstance(column.type, JSON):
             kind = dict[str, Any]
         else:
             kind = column.type.python_type
-        fields[column.name] = (kind, ...) if not column.nullable else (kind | None, None)
+        has_default = column.server_default is not None
+        fields[column.name] = (kind, ...) if (not column.nullable and not has_default) else (kind | None, None)
     return create_model(table.name.title().replace("_", "") + "Input",
                         __config__=ConfigDict(extra="forbid", allow_inf_nan=False), **fields)
 
@@ -218,7 +274,8 @@ def register(resource, table, grant):
 
 
 for _name, (_table, _grant) in resources.items():
-    register(_name, _table, _grant)
+    if _name not in FARM_MANAGEMENT_RESOURCES:
+        register(_name, _table, _grant)
 
 
 class UserInput(BaseModel):
