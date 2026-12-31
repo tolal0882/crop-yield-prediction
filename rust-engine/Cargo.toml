@@ -1,0 +1,15 @@
+[package]
+name = "yieldlab-engine"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "yieldlab_rust"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+rayon = "1.10"
+pyo3 = { version = "0.24", optional = true }
+
+[features]
+python = ["dep:pyo3", "pyo3/extension-module"]

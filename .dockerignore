@@ -1,0 +1,17 @@
+.git
+.venv
+.workspace
+**/__pycache__
+**/node_modules
+**/target
+**/dist
+**/.pytest_cache
+**/playwright-report
+**/test-results
+.env
+*.sqlite3
+*.xlsx
+*.pdf
+data/
+references/
+Crop-Yield-Prediction/

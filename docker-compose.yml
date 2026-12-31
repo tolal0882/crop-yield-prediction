@@ -1,0 +1,76 @@
+name: yieldlab
+x-backend: &backend
+  image: yieldlab-backend:local
+  build:
+    context: .
+    dockerfile: infrastructure/backend.Dockerfile
+    args:
+      RESEARCH_EXTRAS: ${RESEARCH_EXTRAS:-}
+  environment:
+    DATABASE_URL: postgresql+psycopg://yieldlab:${POSTGRES_PASSWORD:-yieldlab_local}@db:5432/yieldlab
+    REDIS_URL: redis://redis:6379/0
+    CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080,http://127.0.0.1:8080,http://localhost:5173,http://127.0.0.1:5173}
+    SESSION_SECURE: ${SESSION_SECURE:-false}
+    DEMO_ENABLED: ${DEMO_ENABLED:-false}
+  volumes:
+    - artifacts:/srv/yieldlab/data/processed
+    - ./data/processed/legacy:/srv/yieldlab/data/processed/legacy:ro
+    - ./data/raw:/srv/yieldlab/data/raw:ro
+services:
+  db:
+    image: postgis/postgis:17-3.5
+    platform: linux/amd64
+    environment:
+      POSTGRES_DB: yieldlab
+      POSTGRES_USER: yieldlab
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-yieldlab_local}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U yieldlab -d yieldlab"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+  migrate:
+    <<: *backend
+    command: ["sh", "-ec", "alembic -c backend/alembic.ini upgrade head && python -m app.core.demo"]
+    depends_on:
+      db:
+        condition: service_healthy
+  backend:
+    <<: *backend
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/v1/health', timeout=2).close()"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+  worker:
+    <<: *backend
+    command: ["python", "-m", "app.workers.training"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_started
+  frontend:
+    build:
+      context: .
+      dockerfile: infrastructure/frontend.Dockerfile
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8080}:8080"
+    depends_on:
+      backend:
+        condition: service_healthy
+volumes:
+  postgres:
+  artifacts:

@@ -1,0 +1,12 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+[project]
+name = "yieldlab-ml"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["numpy>=1.26", "pandas>=2.2", "openpyxl>=3.1", "defusedxml>=0.7", "scikit-learn>=1.5", "joblib>=1.4"]
+[project.optional-dependencies]
+research = ["jupyter", "matplotlib", "seaborn", "xgboost", "torch", "mlflow"]
+[tool.setuptools.packages.find]
+where = ["src"]

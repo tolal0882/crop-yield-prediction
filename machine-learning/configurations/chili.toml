@@ -1,0 +1,5 @@
+crop = "Chili"
+variety = "Red Sky 86 F1 Hot Chilli"
+seed = 17
+base_temperature_c = 10.0
+cutoffs_dat = [30, 45, 60, 75]

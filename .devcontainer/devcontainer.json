@@ -1,0 +1,25 @@
+{
+  "name": "YieldLab Cambodia",
+  "image": "mcr.microsoft.com/devcontainers/base:bookworm",
+  "features": {
+    "ghcr.io/devcontainers/features/python:1": {
+      "version": "3.12"
+    },
+    "ghcr.io/devcontainers/features/node:1": {
+      "version": "22"
+    },
+    "ghcr.io/devcontainers/features/rust:1": {}
+  },
+  "forwardPorts": [5173, 8000],
+  "portsAttributes": {
+    "5173": {
+      "label": "YieldLab Frontend",
+      "onAutoForward": "openPreview"
+    },
+    "8000": {
+      "label": "YieldLab API",
+      "onAutoForward": "notify"
+    }
+  },
+  "postCreateCommand": "python3 -m venv .venv && .venv/bin/pip install -r backend/requirements.txt -e machine-learning maturin && npm --prefix frontend ci && ./scripts/dev.sh migrate"
+}
