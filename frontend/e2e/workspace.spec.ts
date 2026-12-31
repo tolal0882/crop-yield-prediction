@@ -195,3 +195,50 @@ test("keeps the glass navigation and filters accessible while scrolling", async 
     await expect(sidebar).toBeHidden();
   }
 });
+
+test("shows one Administration tab at a time and preserves deep links", async ({
+  page,
+}, info) => {
+  await page.goto("/administration");
+  await page.getByLabel("Email").fill("playwright@test.invalid");
+  await page
+    .getByLabel("Password", { exact: true })
+    .fill("playwright-local-fixture");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+
+  const tabs = page.getByRole("tablist", { name: "Administration sections" });
+  const currentPanel = page.getByRole("tabpanel");
+  await expect(
+    tabs.getByRole("tab", { name: "User management" }),
+  ).toHaveAttribute("aria-selected", "true");
+  await expect(currentPanel).toHaveAccessibleName("User management");
+  await expect(currentPanel).toHaveCount(1);
+
+  await tabs.getByRole("tab", { name: "Roles and permissions" }).click();
+  await expect(page).toHaveURL(/\/administration#roles$/);
+  await expect(currentPanel).toHaveAccessibleName("Roles and permissions");
+  await expect(currentPanel).toHaveCount(1);
+  await expect(
+    page.getByRole("heading", { name: "User management" }),
+  ).toHaveCount(0);
+
+  await tabs
+    .getByRole("tab", { name: "Roles and permissions" })
+    .press("ArrowRight");
+  await expect(currentPanel).toHaveAccessibleName("Farm access");
+
+  if (info.project.name === "mobile") {
+    expect(
+      await tabs.evaluate((list) => list.scrollWidth > list.clientWidth),
+    ).toBe(true);
+  }
+  await tabs.getByRole("tab", { name: "System settings" }).click();
+  await expect(currentPanel).toHaveAccessibleName("System settings");
+  await page.goBack();
+  await expect(currentPanel).toHaveAccessibleName("Farm access");
+
+  await page.goto("/audit");
+  await expect(page).toHaveURL(/\/administration#audit$/);
+  await expect(currentPanel).toHaveAccessibleName("Audit history");
+  await expect(currentPanel).toHaveCount(1);
+});

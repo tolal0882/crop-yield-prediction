@@ -1,6 +1,28 @@
-import { useMemo, useState } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Eye, EyeOff, Lock, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import {
+  Eye,
+  EyeOff,
+  History,
+  KeyRound,
+  Lock,
+  Pencil,
+  Plus,
+  Search,
+  ShieldCheck,
+  SlidersHorizontal,
+  Trash2,
+  Users,
+} from "lucide-react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { api, post, type User } from "../../services/api";
 import { modules, sectionId } from "../catalog";
 import { Records } from "../Records";
@@ -945,10 +967,88 @@ function FarmAccessSection() {
   );
 }
 
+const TAB_ICONS: Record<string, typeof Users> = {
+  users: Users,
+  roles: ShieldCheck,
+  "farm-access": KeyRound,
+  audit: History,
+  settings: SlidersHorizontal,
+};
+
 export function AdministrationModule({ user }: { user: User }) {
   const adminModule = modules.find((m) => m.route === "/administration")!;
-  const auditPage = adminModule.pages.find((p) => p.route === "/audit")!;
-  const settingsPage = adminModule.pages.find((p) => p.route === "/settings")!;
+  const location = useLocation();
+  const navigate = useNavigate();
+  const reduceMotion = useReducedMotion();
+  const tabList = useRef<HTMLDivElement>(null);
+  const activeIndex = Math.max(
+    0,
+    adminModule.pages.findIndex(
+      (page) => "#" + sectionId(page) === location.hash,
+    ),
+  );
+  const activePage = adminModule.pages[activeIndex];
+  const activeId = sectionId(activePage);
+  const prevIndexRef = useRef(activeIndex);
+  const direction = activeIndex >= prevIndexRef.current ? 1 : -1;
+
+  useEffect(() => {
+    prevIndexRef.current = activeIndex;
+  }, [activeIndex]);
+
+  useEffect(() => {
+    const list = tabList.current;
+    const tab = list?.querySelector<HTMLButtonElement>(
+      '[aria-selected="true"]',
+    );
+    if (!list || !tab) return;
+    const bounds = list.getBoundingClientRect();
+    const selected = tab.getBoundingClientRect();
+    if (selected.left < bounds.left) {
+      list.scrollLeft -= bounds.left - selected.left + 8;
+    } else if (selected.right > bounds.right) {
+      list.scrollLeft += selected.right - bounds.right + 8;
+    }
+  }, [activeId]);
+
+  function selectTab(index: number) {
+    const page = adminModule.pages[index];
+    if (page === activePage) return;
+    navigate({
+      pathname: adminModule.route,
+      search: location.search,
+      hash: sectionId(page),
+    });
+  }
+
+  function handleTabKey(
+    event: KeyboardEvent<HTMLButtonElement>,
+    index: number,
+  ) {
+    const last = adminModule.pages.length - 1;
+    const positions: Record<string, number> = {
+      ArrowLeft: index === 0 ? last : index - 1,
+      ArrowRight: index === last ? 0 : index + 1,
+      Home: 0,
+      End: last,
+    };
+    const next = positions[event.key];
+    if (typeof next !== "number") return;
+    event.preventDefault();
+    tabList.current
+      ?.querySelectorAll("button")
+      [next]?.focus({ preventScroll: true });
+    selectTab(next);
+  }
+
+  const sections: Partial<Record<string, ReactNode>> = {
+    users: <UsersSection currentUser={user} />,
+    roles: <RolesPermissionsSection />,
+    "farm-access": <FarmAccessSection />,
+  };
+  const content = sections[activeId] ?? (
+    <Records key={activePage.route} page={activePage} user={user} />
+  );
 
   return (
     <>
@@ -961,60 +1061,64 @@ export function AdministrationModule({ user }: { user: User }) {
           </p>
         </div>
       </div>
-      <nav className="module-links" aria-label="On this page">
-        {adminModule.pages.map((page) => (
-          <a
-            key={page.route}
-            href={"#" + sectionId(page)}
-            className="button secondary"
-          >
-            {page.label}
-          </a>
-        ))}
-      </nav>
+      <div
+        className="admin-tabs glass"
+        ref={tabList}
+        role="tablist"
+        aria-label="Administration sections"
+      >
+        {adminModule.pages.map((page, index) => {
+          const id = sectionId(page);
+          const selected = page === activePage;
+          const Icon = TAB_ICONS[id] ?? SlidersHorizontal;
+          return (
+            <button
+              type="button"
+              key={page.route}
+              id={"admin-tab-" + id}
+              role="tab"
+              aria-selected={selected}
+              aria-controls={"admin-panel-" + id}
+              className={selected ? "admin-tab is-active" : "admin-tab"}
+              tabIndex={selected ? 0 : -1}
+              onKeyDown={(event) => handleTabKey(event, index)}
+              onClick={() => selectTab(index)}
+            >
+              {selected && (
+                <motion.span
+                  layoutId="admin-tab-slider"
+                  className="admin-tab-slider"
+                  aria-hidden="true"
+                  transition={
+                    reduceMotion
+                      ? { duration: 0 }
+                      : { type: "spring", stiffness: 380, damping: 32 }
+                  }
+                />
+              )}
+              <Icon size={15} aria-hidden="true" />
+              <span>{page.label}</span>
+            </button>
+          );
+        })}
+      </div>
       <HeadingLevel.Provider value="h2">
-        <section
-          id={sectionId(adminModule.pages.find((p) => p.route === "/users")!)}
-          aria-label="User management"
-          tabIndex={-1}
-          className="module-section"
-        >
-          <UsersSection currentUser={user} />
-        </section>
-        <section
-          id={sectionId(adminModule.pages.find((p) => p.route === "/roles")!)}
-          aria-label="Roles and permissions"
-          tabIndex={-1}
-          className="module-section"
-        >
-          <RolesPermissionsSection />
-        </section>
-        <section
-          id={sectionId(
-            adminModule.pages.find((p) => p.route === "/farm-access")!,
-          )}
-          aria-label="Farm access"
-          tabIndex={-1}
-          className="module-section"
-        >
-          <FarmAccessSection />
-        </section>
-        <section
-          id={sectionId(auditPage)}
-          aria-label={auditPage.label}
-          tabIndex={-1}
-          className="module-section"
-        >
-          <Records page={auditPage} user={user} />
-        </section>
-        <section
-          id={sectionId(settingsPage)}
-          aria-label={settingsPage.label}
-          tabIndex={-1}
-          className="module-section"
-        >
-          <Records page={settingsPage} user={user} />
-        </section>
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.section
+            key={activeId}
+            id={"admin-panel-" + activeId}
+            role="tabpanel"
+            aria-labelledby={"admin-tab-" + activeId}
+            className="admin-tab-panel"
+            tabIndex={0}
+            initial={reduceMotion ? false : { opacity: 0, x: direction * 18 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={reduceMotion ? undefined : { opacity: 0, x: -direction * 18 }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+          >
+            {content}
+          </motion.section>
+        </AnimatePresence>
       </HeadingLevel.Provider>
     </>
   );
