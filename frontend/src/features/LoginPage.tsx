@@ -5,19 +5,11 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { motion, useReducedMotion } from "motion/react";
-import {
-  ArrowRight,
-  Eye,
-  EyeOff,
-  Lock,
-  Mail,
-  Moon,
-  Sparkles,
-  Sun,
-} from "lucide-react";
+import { ArrowRight, Eye, EyeOff, Lock, Mail, Sparkles } from "lucide-react";
 import { api, post } from "../services/api";
 import { useWorkspace } from "../stores/workspace";
 import { Brand } from "../components/Brand";
+import { ThemeToggle } from "../components/ThemeToggle";
 import { ErrorMessage } from "../components/glass/Feedback";
 import { LoginScene3D } from "./LoginScene3D";
 
@@ -30,7 +22,7 @@ export function SignIn() {
   const data = useQueryClient();
   const navigate = useNavigate();
   const reduceMotion = useReducedMotion();
-  const { theme, setTheme, clear: clearFilters } = useWorkspace();
+  const clearFilters = useWorkspace((state) => state.clear);
   const [showPassword, setShowPassword] = useState(false);
 
   const form = useForm<z.infer<typeof credentials>>({
@@ -81,16 +73,7 @@ export function SignIn() {
 
       <header className="signin-topbar">
         <Brand className="signin-brand" />
-        <button
-          type="button"
-          className="liquid-pill theme-pill"
-          title="Toggle color theme"
-          aria-label="Toggle color theme"
-          onClick={setTheme}
-        >
-          {theme === "light" ? <Moon size={16} /> : <Sun size={16} />}
-          <span>{theme === "light" ? "Dark" : "Light"}</span>
-        </button>
+        <ThemeToggle variant="pill" />
       </header>
 
       <div className="signin-layout">

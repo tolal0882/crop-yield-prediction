@@ -74,10 +74,14 @@ test("opens the demo and uses one Farm management page", async ({
   page,
 }, info) => {
   await page.goto("/");
+  await page.getByRole("button", { name: "Toggle color theme" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await page.getByRole("button", { name: "Try demo account" }).click();
   await expect(
     page.getByRole("heading", { name: "Farm overview" }),
   ).toBeVisible();
+  await page.getByRole("button", { name: "Toggle color theme" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await expect(
     page.getByText("Demo workspace · Read-only sample data"),
   ).toBeVisible();

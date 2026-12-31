@@ -22,11 +22,9 @@ import {
   ChevronRight,
   LogOut,
   Menu,
-  Moon,
   PanelLeftClose,
   Search,
   SlidersHorizontal,
-  Sun,
   X,
 } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
@@ -56,6 +54,7 @@ import {
 } from "../features/Workflows";
 import { Choice, readable, Records, useRecords } from "../features/Records";
 import { Brand } from "../components/Brand";
+import { ThemeToggle } from "../components/ThemeToggle";
 import { Empty, ErrorMessage, Loading } from "../components/glass/Feedback";
 import { HeadingLevel } from "../components/glass/PageTitle";
 import "../styles/app.css";
@@ -248,8 +247,7 @@ function Shell({ user }: { user: User }) {
   const navigate = useNavigate();
   const cache = useQueryClient();
   const reduceMotion = useReducedMotion();
-  const { theme, collapsed, setTheme, collapse, filters, clear } =
-    useWorkspace();
+  const { collapsed, collapse, filters, clear } = useWorkspace();
   const [mobile, setMobile] = useState(false);
   const [panel, setPanel] = useState("");
   const [search, setSearch] = useState("");
@@ -452,14 +450,7 @@ function Shell({ user }: { user: User }) {
                   </span>
                 )}
               </button>
-              <button
-                className="icon-button theme-button"
-                title="Toggle color theme"
-                aria-label="Toggle color theme"
-                onClick={setTheme}
-              >
-                {theme === "light" ? <Moon size={19} /> : <Sun size={19} />}
-              </button>
+              <ThemeToggle variant="icon" />
               <button
                 className="icon-button"
                 title="Notifications"

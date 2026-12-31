@@ -215,6 +215,66 @@ small,
   max-width: none;
   inset: calc(var(--wordmark-width) * -0.09) auto auto
     calc(var(--wordmark-width) * -0.086);
+  pointer-events: none;
+}
+.brand-wordmark .brand-img-light {
+  opacity: 1;
+}
+.brand-wordmark .brand-img-dark {
+  opacity: 0;
+}
+.brand-wordmark.is-dark .brand-img-light {
+  opacity: 0;
+}
+.brand-wordmark.is-dark .brand-img-dark {
+  opacity: 1;
+}
+.theme-icon-slot {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+}
+.theme-icon-inner {
+  display: inline-grid;
+  place-items: center;
+}
+.theme-pill-label {
+  min-width: 34px;
+  text-align: left;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-old(root) {
+  z-index: 1;
+}
+::view-transition-new(root) {
+  z-index: 2;
+}
+html.theme-transitioning,
+html.theme-transitioning body,
+html.theme-transitioning .shell::before,
+html.theme-transitioning .glass,
+html.theme-transitioning .liquid-card,
+html.theme-transitioning .liquid-pill,
+html.theme-transitioning .signin-stage,
+html.theme-transitioning .glass-slab,
+html.theme-transitioning .scene-chip,
+html.theme-transitioning .button,
+html.theme-transitioning .input-shell,
+html.theme-transitioning input,
+html.theme-transitioning select,
+html.theme-transitioning textarea,
+html.theme-transitioning .brand-wordmark img {
+  transition:
+    background-color 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 320ms ease;
 }
 .sidebar nav {
   overflow: auto;

@@ -11,7 +11,6 @@ export function Brand({ variant = "auto", className }: BrandProps) {
   const theme = useWorkspace((state) => state.theme);
   const useDark =
     variant === "dark" || (variant === "auto" && theme === "dark");
-  const src = useDark ? websiteLogoDark : websiteLogo;
 
   return (
     <Link
@@ -19,8 +18,26 @@ export function Brand({ variant = "auto", className }: BrandProps) {
       className={className ? `brand ${className}` : "brand"}
       aria-label="YieldLab Cambodia home"
     >
-      <span className="brand-wordmark">
-        <img src={src} alt="" width={2169} height={725} />
+      <span
+        className={useDark ? "brand-wordmark is-dark" : "brand-wordmark"}
+        aria-hidden="true"
+      >
+        <img
+          src={websiteLogo}
+          alt=""
+          width={2169}
+          height={725}
+          decoding="sync"
+          className="brand-img-light"
+        />
+        <img
+          src={websiteLogoDark}
+          alt=""
+          width={2169}
+          height={725}
+          decoding="sync"
+          className="brand-img-dark"
+        />
       </span>
     </Link>
   );
