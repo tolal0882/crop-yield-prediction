@@ -3227,14 +3227,20 @@ th {
   position: fixed;
   inset: 0;
   z-index: 60;
-  background: rgba(8, 22, 14, 0.42);
+  background: rgba(8, 22, 14, 0.34);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
   display: flex;
   justify-content: flex-end;
+  align-items: flex-start;
+  padding: 106px 18px 18px;
 }
 .adm-drawer {
-  width: min(460px, 100vw);
-  height: 100%;
-  border-radius: 22px 0 0 22px;
+  width: min(460px, calc(100vw - 36px));
+  height: auto;
+  max-height: calc(100dvh - 124px);
+  border-radius: 24px;
+  background: color-mix(in srgb, var(--solid) 92%, transparent);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -3248,7 +3254,7 @@ th {
   border-bottom: 1px solid var(--line);
 }
 .adm-drawer-head p {
-  font-size: 13px;
+  font-size: 13.5px;
   color: var(--muted);
   margin-top: 3px;
 }
@@ -3271,10 +3277,14 @@ th {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  font-size: 13px;
+  font-size: 14.5px;
 }
 .adm-kv span {
   color: var(--muted);
+}
+.adm-kv strong {
+  text-align: right;
+  overflow-wrap: anywhere;
 }
 .adm-divider {
   height: 1px;
@@ -3296,7 +3306,7 @@ th {
   padding: 9px 12px;
   border-radius: 12px;
   background: var(--tint);
-  font-size: 13px;
+  font-size: 14px;
 }
 .adm-assign-inline {
   display: flex;
@@ -3364,6 +3374,16 @@ th {
     grid-template-columns: 1fr;
   }
 }
+@media (max-width: 790px) {
+  .adm-drawer-backdrop {
+    padding: 78px 12px 12px;
+  }
+  .adm-drawer {
+    width: min(460px, calc(100vw - 24px));
+    max-height: calc(100dvh - 90px);
+    border-radius: 20px;
+  }
+}
 @media (max-width: 490px) {
   .adm-kpi-grid {
     grid-template-columns: 1fr;
@@ -3371,8 +3391,5 @@ th {
   .adm-filter-row,
   .adm-filter-row select {
     width: 100%;
-  }
-  .adm-drawer {
-    border-radius: 0;
   }
 }

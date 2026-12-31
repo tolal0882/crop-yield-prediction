@@ -279,11 +279,16 @@ export function AdminDrawer({
 
   useEffect(() => {
     if (!open) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     function onKey(event: KeyboardEvent) {
       if (event.key === "Escape") onClose();
     }
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", onKey);
+    };
   }, [open, onClose]);
 
   return createPortal(
@@ -304,10 +309,10 @@ export function AdminDrawer({
             role="dialog"
             aria-modal="true"
             aria-label={title}
-            initial={reduceMotion ? false : { x: "100%", opacity: 0.9 }}
-            animate={{ x: 0, opacity: 1 }}
-            exit={reduceMotion ? undefined : { x: "100%", opacity: 0.9 }}
-            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+            initial={reduceMotion ? false : { x: 28, opacity: 0, scale: 0.98 }}
+            animate={{ x: 0, opacity: 1, scale: 1 }}
+            exit={reduceMotion ? undefined : { x: 28, opacity: 0, scale: 0.98 }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
           >
             <header className="adm-drawer-head">
               <div>
