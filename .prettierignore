@@ -1,0 +1,11 @@
+dist/
+node_modules/
+.venv/
+.workspace/
+rust-engine/target/
+machine-learning/notebooks/
+frontend/package-lock.json
+frontend/test-results/
+frontend/playwright-report/
+data/
+references/

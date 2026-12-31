@@ -1,5 +1,6 @@
 {
   "fluid": true,
+  "regions": ["sin1"],
   "services": {
     "frontend": {
       "root": "frontend",
