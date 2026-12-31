@@ -195,4 +195,8 @@ def test_database_url_normalization():
     assert Settings(database_url="postgres://u:p@h:5432/db").database_url == "postgresql+psycopg://u:p@h:5432/db"
     assert Settings(database_url="postgresql://u:p@h:5432/db").database_url == "postgresql+psycopg://u:p@h:5432/db"
     assert Settings(database_url="postgresql+psycopg://u:p@h:5432/db").database_url == "postgresql+psycopg://u:p@h:5432/db"
+    assert (
+        Settings(database_url="postgres://u:p@h:6543/db?sslmode=require&supa=base-pooler.x&pgbouncer=true").database_url
+        == "postgresql+psycopg://u:p@h:6543/db?sslmode=require"
+    )
     assert Settings(database_url="sqlite:///tmp.db").database_url == "sqlite:///tmp.db"
