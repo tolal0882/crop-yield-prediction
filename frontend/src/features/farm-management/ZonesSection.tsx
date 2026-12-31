@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Archive, Eye, Pencil, Plus, RotateCcw, Search } from "lucide-react";
 import { api, post, queryString, type User } from "../../services/api";
-import { useNavCrumbs, useWorkspace } from "../../stores/workspace";
+import { useWorkspace } from "../../stores/workspace";
 import { Empty, ErrorMessage, Loading } from "../../components/glass/Feedback";
 import { LiquidModal } from "../../components/glass/LiquidModal";
 import { SearchableSelect } from "../../components/glass/SearchableSelect";
@@ -27,11 +27,6 @@ export function ZonesSection({ user }: { user: User }) {
   const [search, setSearch] = useState("");
   const [viewStatus, setViewStatus] = useState<"active" | "all" | "archived">(
     "active",
-  );
-  useNavCrumbs(
-    viewStatus === "active"
-      ? []
-      : [viewStatus === "archived" ? "Archived" : "All"],
   );
   const [offset, setOffset] = useState(0);
   const [modalZone, setModalZone] = useState<ZoneRecord | "new" | null>(null);

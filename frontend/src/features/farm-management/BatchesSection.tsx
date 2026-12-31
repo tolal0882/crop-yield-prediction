@@ -17,7 +17,7 @@ import {
   type RecordRow,
   type User,
 } from "../../services/api";
-import { useNavCrumbs, useWorkspace } from "../../stores/workspace";
+import { useWorkspace } from "../../stores/workspace";
 import { Empty, ErrorMessage, Loading } from "../../components/glass/Feedback";
 import { LiquidModal } from "../../components/glass/LiquidModal";
 import { SearchableSelect } from "../../components/glass/SearchableSelect";
@@ -64,11 +64,6 @@ export function BatchesSection({ user }: { user: User }) {
   const [search, setSearch] = useState("");
   const [viewStatus, setViewStatus] = useState<"active" | "all" | "archived">(
     "active",
-  );
-  useNavCrumbs(
-    viewStatus === "active"
-      ? []
-      : [viewStatus === "archived" ? "Archived" : "All"],
   );
   const [offset, setOffset] = useState(0);
   const [modalBatch, setModalBatch] = useState<BatchRecord | "new" | null>(

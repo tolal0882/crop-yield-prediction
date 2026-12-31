@@ -2,7 +2,6 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, Plus, Search } from "lucide-react";
 import { api, post } from "../../../services/api";
-import { useNavCrumbs } from "../../../stores/workspace";
 import {
   Empty,
   ErrorMessage,
@@ -33,7 +32,6 @@ export function AdminValidationPage() {
   const [search, setSearch] = useState("");
   const [severity, setSeverity] = useState("");
   const [status, setStatus] = useState("");
-  useNavCrumbs([severity, status]);
   const [selected, setSelected] = useState<ValidationIssue | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [source, setSource] = useState("");

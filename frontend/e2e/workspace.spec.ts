@@ -53,11 +53,9 @@ test("admin signs in, navigates 10-page console, and signs out", async ({
   ).toBeVisible();
   await page.getByRole("tab", { name: "Security" }).click();
   await expect(page.getByText("Minimum password length")).toBeVisible();
-  const breadcrumb = page
-    .getByRole("banner")
-    .getByRole("navigation", { name: "Breadcrumb" });
-  await expect(breadcrumb).toContainText("System Settings");
-  await expect(breadcrumb).toContainText("Security");
+  await expect(page.getByRole("banner").getByLabel("Current page")).toHaveText(
+    "System Settings",
+  );
 
   if (info.project.name === "mobile") {
     await page.getByRole("button", { name: "Open navigation" }).click();
@@ -166,9 +164,9 @@ test("opens the demo and uses sliding Farm management tabs", async ({
   await fmTabs.getByRole("tab", { name: "Blocks" }).click();
   await expect(page).toHaveURL(/\/farm-management#blocks$/);
   await expect(page.getByRole("tabpanel", { name: "Blocks" })).toBeVisible();
-  await expect(
-    page.getByRole("banner").getByRole("navigation", { name: "Breadcrumb" }),
-  ).toContainText("Blocks");
+  await expect(page.getByRole("banner").getByLabel("Current page")).toHaveText(
+    "Farm management",
+  );
   await page.goBack();
   await expect(page.getByRole("tabpanel", { name: "Farms" })).toBeVisible();
 

@@ -20,7 +20,6 @@ import {
 import {
   ArrowLeftRight,
   Bell,
-  ChevronRight,
   ClipboardCheck,
   DatabaseBackup,
   History,
@@ -172,31 +171,12 @@ function ModulePage({ module, user }: { module: WorkspaceModule; user: User }) {
   );
 }
 
-const FM_HASH_LABELS: Record<string, string> = {
-  "": "Farms",
-  "#farms": "Farms",
-  "#zones": "Zones",
-  "#blocks": "Blocks",
-  "#batches": "Planting batches",
-  "#cycles": "Production cycles",
-  "#locations": "Farm locations",
-};
-
-const ADMIN_HASH_LABELS: Record<string, string> = {
-  "": "User management",
-  "#users": "User management",
-  "#roles": "Roles and permissions",
-  "#access": "Farm access",
-  "#audit": "Audit history",
-  "#settings": "System settings",
-};
-
 function Shell({ user }: { user: User }) {
   const location = useLocation();
   const navigate = useNavigate();
   const cache = useQueryClient();
   const reduceMotion = useReducedMotion();
-  const { collapsed, collapse, clear, navCrumbs } = useWorkspace();
+  const { collapsed, collapse, clear } = useWorkspace();
   const [mobile, setMobile] = useState(false);
   const [panel, setPanel] = useState("");
   const [search, setSearch] = useState("");
@@ -213,23 +193,6 @@ function Shell({ user }: { user: User }) {
   const current =
     sidebarItems.find((item) => item.route === location.pathname) ??
     permittedModules.find((group) => group.route === location.pathname);
-  const currentModule = permittedModules.find(
-    (group) => group.route === location.pathname,
-  );
-  const hashCrumb =
-    location.pathname === "/farm-management"
-      ? (FM_HASH_LABELS[location.hash] ?? "Farms")
-      : location.pathname === "/administration"
-        ? (ADMIN_HASH_LABELS[location.hash] ?? "User management")
-        : location.hash && currentModule
-          ? (currentModule.pages.find(
-              (page) => sectionId(page) === location.hash.slice(1),
-            )?.label ?? "")
-          : "";
-  const activeCrumbs = [
-    ...(hashCrumb ? [hashCrumb] : []),
-    ...navCrumbs.filter((c) => c && c !== hashCrumb),
-  ];
   const searchTerm = search.trim().toLowerCase();
   const matches = isAdmin
     ? sidebarItems
@@ -412,44 +375,9 @@ function Shell({ user }: { user: User }) {
               >
                 <Menu size={21} />
               </button>
-              <nav className="topbar-breadcrumb" aria-label="Breadcrumb">
-                <Link to="/" className="crumb-root">
-                  Workspace
-                </Link>
-                <ChevronRight
-                  size={14}
-                  className="crumb-sep"
-                  aria-hidden="true"
-                />
-                {activeCrumbs.length > 0 ? (
-                  <Link to={location.pathname} className="crumb-page">
-                    {current?.title ?? "Overview"}
-                  </Link>
-                ) : (
-                  <span className="crumb-current">
-                    {current?.title ?? "Overview"}
-                  </span>
-                )}
-                {activeCrumbs.map((crumb, idx) => (
-                  <span key={`${idx}-${crumb}`} className="crumb-tail">
-                    <ChevronRight
-                      size={14}
-                      className="crumb-sep"
-                      aria-hidden="true"
-                    />
-                    <span
-                      className={
-                        idx === activeCrumbs.length - 1
-                          ? "crumb-pill"
-                          : "crumb-sub"
-                      }
-                      title={crumb}
-                    >
-                      {crumb}
-                    </span>
-                  </span>
-                ))}
-              </nav>
+              <span className="topbar-title" aria-label="Current page">
+                {current?.title ?? "Overview"}
+              </span>
             </div>
             <div className="top-actions">
               <div

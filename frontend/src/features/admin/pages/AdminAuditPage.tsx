@@ -2,7 +2,6 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Download, Search } from "lucide-react";
 import { api } from "../../../services/api";
-import { useNavCrumbs } from "../../../stores/workspace";
 import {
   Empty,
   ErrorMessage,
@@ -35,10 +34,6 @@ export function AdminAuditPage() {
   const [search, setSearch] = useState("");
   const [action, setAction] = useState("");
   const [entity, setEntity] = useState("");
-  useNavCrumbs([
-    action ? action[0].toUpperCase() + action.slice(1) : "",
-    entity ? entity.replaceAll("_", " ") : "",
-  ]);
   const [selected, setSelected] = useState<AuditLogItem | null>(null);
   const [exportErr, setExportErr] = useState("");
 

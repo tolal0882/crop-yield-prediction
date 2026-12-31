@@ -14,7 +14,6 @@ import {
   UserX,
 } from "lucide-react";
 import { api, post, type User } from "../../../services/api";
-import { useNavCrumbs } from "../../../stores/workspace";
 import {
   Empty,
   ErrorMessage,
@@ -288,10 +287,6 @@ export function AdminUsersPage({ currentUser }: { currentUser: User }) {
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
-  useNavCrumbs([
-    roleFilter ? adminRoleLabel(roleFilter) : "",
-    statusFilter ? statusFilter[0].toUpperCase() + statusFilter.slice(1) : "",
-  ]);
   const [modalUser, setModalUser] = useState<AdminUserRow | "new" | null>(null);
   const [drawerUser, setDrawerUser] = useState<AdminUserRow | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<AdminUserRow | null>(null);

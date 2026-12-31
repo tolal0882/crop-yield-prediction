@@ -689,65 +689,15 @@ html.theme-transitioning .brand-wordmark img {
   min-width: 0;
   flex: 1;
 }
-.topbar-breadcrumb {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-  overflow: hidden;
+.topbar-title {
+  font-size: 16px;
+  font-weight: 680;
+  letter-spacing: -0.02em;
+  color: var(--text);
   white-space: nowrap;
-  font-size: 14px;
-  color: var(--muted);
-}
-.crumb-root,
-.crumb-page {
-  flex: 0 1 auto;
   overflow: hidden;
   text-overflow: ellipsis;
-  transition: color 160ms ease;
-}
-.crumb-root:hover,
-.crumb-page:hover {
-  color: var(--text);
-  text-decoration: underline;
-}
-.crumb-sep {
-  flex: none;
-  opacity: 0.65;
-}
-.crumb-current {
-  color: var(--text);
-  font-weight: 660;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.crumb-tail {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
   min-width: 0;
-}
-.crumb-sub {
-  color: var(--muted);
-  font-weight: 560;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.crumb-pill {
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: var(--tint);
-  color: var(--accent);
-  font-size: 13px;
-  font-weight: 660;
-  max-width: 220px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-:root[data-theme="dark"] .crumb-pill {
-  color: #9be87a;
-  background: rgba(126, 217, 87, 0.14);
-  border: 1px solid rgba(164, 236, 134, 0.24);
 }
 .sidebar,
 .topbar,
@@ -2114,19 +2064,11 @@ th {
     padding: 8px 10px;
     gap: 8px;
   }
-  .crumb-root,
-  .crumb-root + .crumb-sep,
-  .topbar-left.is-search-open .topbar-breadcrumb {
+  .topbar-left.is-search-open .topbar-title {
     display: none;
   }
-  .topbar-breadcrumb {
-    font-size: 13px;
-    gap: 5px;
-  }
-  .crumb-pill {
-    padding: 2px 8px;
-    font-size: 12px;
-    max-width: 130px;
+  .topbar-title {
+    font-size: 14.5px;
   }
   .top-actions {
     gap: 6px;

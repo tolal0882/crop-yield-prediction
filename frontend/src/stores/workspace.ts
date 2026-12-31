@@ -1,4 +1,3 @@
-import { useEffect } from "react";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { Filters } from "../services/api";
@@ -59,13 +58,11 @@ type Workspace = {
   theme: "light" | "dark";
   collapsed: boolean;
   filters: Filters;
-  navCrumbs: string[];
   setTheme: () => void;
   collapse: () => void;
   filter: (key: string, value: string) => void;
   setFilters: (patch: Filters) => void;
   clear: () => void;
-  setNavCrumbs: (crumbs: string[]) => void;
 };
 
 export const useWorkspace = create<Workspace>()(
@@ -74,7 +71,6 @@ export const useWorkspace = create<Workspace>()(
       theme: "light",
       collapsed: false,
       filters: {},
-      navCrumbs: [],
       setTheme: () =>
         set((state) => ({ theme: state.theme === "light" ? "dark" : "light" })),
       collapse: () => set((state) => ({ collapsed: !state.collapsed })),
@@ -103,7 +99,6 @@ export const useWorkspace = create<Workspace>()(
           return { filters: next };
         }),
       clear: () => set({ filters: {} }),
-      setNavCrumbs: (crumbs) => set({ navCrumbs: crumbs }),
     }),
     {
       name: "yieldlab-layout",
@@ -111,12 +106,3 @@ export const useWorkspace = create<Workspace>()(
     },
   ),
 );
-
-export function useNavCrumbs(crumbs: string[]) {
-  const setNavCrumbs = useWorkspace((state) => state.setNavCrumbs);
-  const key = crumbs.filter(Boolean).join("\u0000");
-  useEffect(() => {
-    setNavCrumbs(key ? key.split("\u0000") : []);
-  }, [key, setNavCrumbs]);
-  useEffect(() => () => setNavCrumbs([]), [setNavCrumbs]);
-}
