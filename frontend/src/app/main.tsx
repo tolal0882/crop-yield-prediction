@@ -220,12 +220,23 @@ function ModulePage({ module, user }: { module: WorkspaceModule; user: User }) {
   );
 }
 
+const SWITCHABLE_ROLES = [
+  { value: "", label: "Administrator (Full)" },
+  { value: "farm_manager", label: "Farm Manager" },
+  { value: "agronomist", label: "Agronomist" },
+  { value: "field_worker", label: "Field Worker" },
+  { value: "harvest_team", label: "Harvest Team" },
+  { value: "data_analyst", label: "Data Analyst" },
+  { value: "viewer", label: "Viewer" },
+] as const;
+
 function Shell({ user }: { user: User }) {
   const location = useLocation();
   const navigate = useNavigate();
   const cache = useQueryClient();
   const reduceMotion = useReducedMotion();
-  const { collapsed, collapse, clear } = useWorkspace();
+  const { collapsed, collapse, clear, viewAsRole, setViewAsRole } =
+    useWorkspace();
   const [mobile, setMobile] = useState(false);
   const [panel, setPanel] = useState("");
   const [search, setSearch] = useState("");
@@ -234,23 +245,25 @@ function Shell({ user }: { user: User }) {
   const searchInputRef = useRef<HTMLInputElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
   const isAdmin = user.role === "administrator";
+  const effectiveRole = isAdmin && viewAsRole ? viewAsRole : user.role;
+  const effectiveIsAdmin = effectiveRole === "administrator";
   const permittedModules = modules.filter(
     (group) =>
       group.title !== "Administration" || user.permissions.includes("admin"),
   );
   const roleNav = user.demo
     ? null
-    : user.role === "administrator"
+    : effectiveRole === "administrator"
       ? ADMIN_NAV
-      : user.role === "field_worker"
+      : effectiveRole === "field_worker"
         ? FIELD_WORKER_NAV
-        : user.role === "harvest_team"
+        : effectiveRole === "harvest_team"
           ? HARVEST_TEAM_NAV
-          : user.role === "agronomist"
+          : effectiveRole === "agronomist"
             ? AGRONOMIST_NAV
-            : user.role === "farm_manager"
+            : effectiveRole === "farm_manager"
               ? FARM_MANAGER_NAV
-              : user.role === "data_analyst"
+              : effectiveRole === "data_analyst"
                 ? ANALYST_NAV
                 : null;
   const sidebarItems = roleNav ?? permittedModules;
@@ -371,7 +384,7 @@ function Shell({ user }: { user: User }) {
           )}
         </div>
         <div className="sidebar-section-label">
-          {isAdmin ? "Admin Console" : "Workspace"}
+          {effectiveIsAdmin ? "Admin Console" : readable(effectiveRole)}
         </div>
         <nav aria-label="Workspace modules">
           {sidebarItems.map(({ title, icon: Icon, route }) => (
@@ -390,6 +403,27 @@ function Shell({ user }: { user: User }) {
           ))}
         </nav>
         <div className="sidebar-account">
+          {isAdmin && (
+            <label className="sidebar-role-switcher">
+              <span>Switch workspace</span>
+              <select
+                aria-label="Switch role view"
+                value={viewAsRole ?? ""}
+                onChange={(event) => {
+                  const next = event.target.value || null;
+                  setViewAsRole(next);
+                  setMobile(false);
+                  navigate("/");
+                }}
+              >
+                {SWITCHABLE_ROLES.map((opt) => (
+                  <option key={opt.value || "admin"} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <div
             className="sidebar-profile"
             aria-label="User profile"
@@ -561,8 +595,26 @@ function Shell({ user }: { user: User }) {
               Demo workspace · Read-only sample data
             </p>
           )}
+          {isAdmin && viewAsRole && (
+            <div className="role-preview-banner glass" role="status">
+              <span>
+                Viewing as <strong>{readable(viewAsRole)}</strong> (signed in as{" "}
+                {user.email})
+              </span>
+              <button
+                type="button"
+                className="button secondary btn-sm"
+                onClick={() => {
+                  setViewAsRole(null);
+                  navigate("/");
+                }}
+              >
+                Back to Administrator
+              </button>
+            </div>
+          )}
           <motion.div
-            key={location.pathname}
+            key={`${effectiveRole}:${location.pathname}`}
             initial={reduceMotion ? false : { opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.2 }}
@@ -585,27 +637,29 @@ function Shell({ user }: { user: User }) {
                 element={<AgronomistWorkspace user={user} />}
               />
               <Route path="/overview" element={<Dashboard />} />
-              {!user.demo && user.role === "field_worker" && (
+              {!user.demo && effectiveRole === "field_worker" && (
                 <Route
                   path="/"
                   element={<FieldWorkerWorkspace user={user} />}
                 />
               )}
-              {!user.demo && user.role === "harvest_team" && (
+              {!user.demo && effectiveRole === "harvest_team" && (
                 <Route
                   path="/"
                   element={<HarvestTeamWorkspace user={user} />}
                 />
               )}
-              {!user.demo && user.role === "agronomist" && (
+              {!user.demo && effectiveRole === "agronomist" && (
                 <Route path="/" element={<AgronomistWorkspace user={user} />} />
               )}
-              {!user.demo && user.role === "data_analyst" && (
+              {!user.demo && effectiveRole === "data_analyst" && (
                 <Route path="/" element={<AiYieldStudioPage user={user} />} />
               )}
               {isAdmin && (
                 <>
-                  <Route path="/" element={<AdminDashboardPage />} />
+                  {effectiveIsAdmin && (
+                    <Route path="/" element={<AdminDashboardPage />} />
+                  )}
                   <Route
                     path="/admin/users"
                     element={<AdminUsersPage currentUser={user} />}
@@ -653,8 +707,8 @@ function Shell({ user }: { user: User }) {
                   (group) =>
                     group.route !== "/" ||
                     user.demo ||
-                    user.role === "farm_manager" ||
-                    user.role === "viewer",
+                    effectiveRole === "farm_manager" ||
+                    effectiveRole === "viewer",
                 )
                 .map((group) => (
                   <Route

@@ -86,6 +86,21 @@ test("admin signs in, navigates 10-page console, and signs out", async ({
     await page.getByRole("button", { name: "Open navigation" }).click();
   }
   const sidebar = page.getByRole("complementary", { name: "Main navigation" });
+  await sidebar.getByLabel("Switch role view").selectOption("field_worker");
+  await expect(
+    page.getByRole("heading", {
+      name: "Field Observations & Monitoring",
+      level: 1,
+    }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Back to Administrator" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Admin Dashboard", level: 1 }),
+  ).toBeVisible();
+
+  if (info.project.name === "mobile") {
+    await page.getByRole("button", { name: "Open navigation" }).click();
+  }
   await expect(sidebar.getByLabel("User profile")).toBeVisible();
   await expect(sidebar.getByRole("button", { name: "Sign out" })).toHaveCSS(
     "backdrop-filter",

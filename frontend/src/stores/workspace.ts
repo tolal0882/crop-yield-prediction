@@ -58,10 +58,12 @@ type Workspace = {
   theme: "light" | "dark";
   collapsed: boolean;
   filters: Filters;
+  viewAsRole: string | null;
   setTheme: () => void;
   collapse: () => void;
   filter: (key: string, value: string) => void;
   setFilters: (patch: Filters) => void;
+  setViewAsRole: (role: string | null) => void;
   clear: () => void;
 };
 
@@ -71,6 +73,7 @@ export const useWorkspace = create<Workspace>()(
       theme: "light",
       collapsed: false,
       filters: {},
+      viewAsRole: null,
       setTheme: () =>
         set((state) => ({ theme: state.theme === "light" ? "dark" : "light" })),
       collapse: () => set((state) => ({ collapsed: !state.collapsed })),
@@ -98,7 +101,8 @@ export const useWorkspace = create<Workspace>()(
           }
           return { filters: next };
         }),
-      clear: () => set({ filters: {} }),
+      setViewAsRole: (role) => set({ viewAsRole: role }),
+      clear: () => set({ filters: {}, viewAsRole: null }),
     }),
     {
       name: "yieldlab-layout",
