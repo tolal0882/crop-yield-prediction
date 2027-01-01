@@ -19,15 +19,21 @@ import {
 } from "@tanstack/react-query";
 import {
   ArrowLeftRight,
+  BarChart3,
   Bell,
+  BrainCircuit,
   ClipboardCheck,
+  Database,
   DatabaseBackup,
+  FileBarChart,
   History,
   LayoutDashboard,
+  Leaf,
   LogOut,
   Map,
   Menu,
   PanelLeftClose,
+  Scale,
   Search,
   Settings,
   ShieldCheck,
@@ -63,6 +69,10 @@ import { AdminAuditPage } from "../features/admin/pages/AdminAuditPage";
 import { AdminSettingsPage } from "../features/admin/pages/AdminSettingsPage";
 import { AdminBackupsPage } from "../features/admin/pages/AdminBackupsPage";
 import { FarmManagementModule } from "../features/farm-management/FarmManagementModule";
+import { FieldWorkerWorkspace } from "../features/operations/FieldWorkerWorkspace";
+import { HarvestTeamWorkspace } from "../features/operations/HarvestTeamWorkspace";
+import { AgronomistWorkspace } from "../features/operations/AgronomistWorkspace";
+import { AiYieldStudioPage } from "../features/ml/AiYieldStudioPage";
 import { SignIn } from "../features/LoginPage";
 import {
   Analytics,
@@ -91,6 +101,7 @@ const ADMIN_NAV = [
     icon: ShieldCheck,
   },
   { title: "Farm Configuration", route: "/farm-management", icon: Map },
+  { title: "AI Yield & ML Studio", route: "/ai-studio", icon: BrainCircuit },
   {
     title: "Data Import & Export",
     route: "/admin/import-export",
@@ -109,6 +120,44 @@ const ADMIN_NAV = [
   { title: "Audit Logs", route: "/admin/audit", icon: History },
   { title: "System Settings", route: "/admin/settings", icon: Settings },
   { title: "Backup & Recovery", route: "/admin/backups", icon: DatabaseBackup },
+];
+
+const FIELD_WORKER_NAV = [
+  { title: "Field Observations", route: "/", icon: Leaf },
+  { title: "Farm Management", route: "/farm-management", icon: Map },
+  { title: "Farm Overview", route: "/overview", icon: LayoutDashboard },
+];
+
+const HARVEST_TEAM_NAV = [
+  { title: "Harvest Logging", route: "/", icon: Scale },
+  { title: "Farm Management", route: "/farm-management", icon: Map },
+  { title: "Farm Overview", route: "/overview", icon: LayoutDashboard },
+];
+
+const AGRONOMIST_NAV = [
+  { title: "QA/QC & Reviews", route: "/", icon: ClipboardCheck },
+  { title: "Field Observations", route: "/ops/field", icon: Leaf },
+  { title: "Harvest Logging", route: "/ops/harvest", icon: Scale },
+  { title: "AI Yield & ML Studio", route: "/ai-studio", icon: BrainCircuit },
+];
+
+const FARM_MANAGER_NAV = [
+  { title: "Farm Overview", route: "/", icon: LayoutDashboard },
+  { title: "Farm Management", route: "/farm-management", icon: Map },
+  { title: "Field Observations", route: "/ops/field", icon: Leaf },
+  { title: "Harvest Logging", route: "/ops/harvest", icon: Scale },
+  { title: "AI Yield & ML Studio", route: "/ai-studio", icon: BrainCircuit },
+];
+
+const ANALYST_NAV = [
+  { title: "AI Yield & ML Studio", route: "/", icon: BrainCircuit },
+  {
+    title: "Agricultural Analytics",
+    route: "/agricultural-analytics",
+    icon: BarChart3,
+  },
+  { title: "Data Management", route: "/data-management", icon: Database },
+  { title: "Reports", route: "/reports", icon: FileBarChart },
 ];
 
 const groups: Record<string, string> = {
@@ -189,12 +238,27 @@ function Shell({ user }: { user: User }) {
     (group) =>
       group.title !== "Administration" || user.permissions.includes("admin"),
   );
-  const sidebarItems = isAdmin ? ADMIN_NAV : permittedModules;
+  const roleNav = user.demo
+    ? null
+    : user.role === "administrator"
+      ? ADMIN_NAV
+      : user.role === "field_worker"
+        ? FIELD_WORKER_NAV
+        : user.role === "harvest_team"
+          ? HARVEST_TEAM_NAV
+          : user.role === "agronomist"
+            ? AGRONOMIST_NAV
+            : user.role === "farm_manager"
+              ? FARM_MANAGER_NAV
+              : user.role === "data_analyst"
+                ? ANALYST_NAV
+                : null;
+  const sidebarItems = roleNav ?? permittedModules;
   const current =
     sidebarItems.find((item) => item.route === location.pathname) ??
     permittedModules.find((group) => group.route === location.pathname);
   const searchTerm = search.trim().toLowerCase();
-  const matches = isAdmin
+  const matches = roleNav
     ? sidebarItems
         .map((item) => ({ label: item.title, route: item.route }))
         .filter((item) => item.label.toLowerCase().includes(searchTerm))
@@ -504,6 +568,41 @@ function Shell({ user }: { user: User }) {
             transition={{ duration: 0.2 }}
           >
             <Routes>
+              <Route
+                path="/ai-studio"
+                element={<AiYieldStudioPage user={user} />}
+              />
+              <Route
+                path="/ops/field"
+                element={<FieldWorkerWorkspace user={user} />}
+              />
+              <Route
+                path="/ops/harvest"
+                element={<HarvestTeamWorkspace user={user} />}
+              />
+              <Route
+                path="/ops/agronomy"
+                element={<AgronomistWorkspace user={user} />}
+              />
+              <Route path="/overview" element={<Dashboard />} />
+              {!user.demo && user.role === "field_worker" && (
+                <Route
+                  path="/"
+                  element={<FieldWorkerWorkspace user={user} />}
+                />
+              )}
+              {!user.demo && user.role === "harvest_team" && (
+                <Route
+                  path="/"
+                  element={<HarvestTeamWorkspace user={user} />}
+                />
+              )}
+              {!user.demo && user.role === "agronomist" && (
+                <Route path="/" element={<AgronomistWorkspace user={user} />} />
+              )}
+              {!user.demo && user.role === "data_analyst" && (
+                <Route path="/" element={<AiYieldStudioPage user={user} />} />
+              )}
               {isAdmin && (
                 <>
                   <Route path="/" element={<AdminDashboardPage />} />
@@ -550,7 +649,13 @@ function Shell({ user }: { user: User }) {
                 </>
               )}
               {permittedModules
-                .filter((group) => !isAdmin || group.route !== "/")
+                .filter(
+                  (group) =>
+                    group.route !== "/" ||
+                    user.demo ||
+                    user.role === "farm_manager" ||
+                    user.role === "viewer",
+                )
                 .map((group) => (
                   <Route
                     path={group.route}

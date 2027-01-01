@@ -1,7 +1,8 @@
+import hashlib
 import json
 import logging
 import uuid
-from datetime import timedelta
+from datetime import date, timedelta
 from pathlib import Path
 from zipfile import BadZipFile
 
@@ -9,7 +10,7 @@ import joblib
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from openpyxl.utils.exceptions import InvalidFileException
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from yieldlab_ml.features import aggregate, matrix
 from yieldlab_ml.targets import TARGET_UNITS
 from yieldlab_ml.training import ALGORITHMS, predict_values
@@ -19,6 +20,7 @@ from app.core.config import settings
 from app.core.db import database
 from app.models import schema as s
 from app.security.access import audit, check_farm, now, principal, require, scope
+from app.services.admin_control import DEFAULT_QAQC_CONFIG, SETTING_QAQC
 
 router = APIRouter(tags=["datasets, training and inference"])
 logger = logging.getLogger(__name__)
@@ -227,3 +229,204 @@ def predict(body: PredictionInput, db=Depends(database), user=Depends(principal)
         db.execute(s.intervals.insert().values(prediction_id=prediction_id, **interval))
     audit(db, user, "predict", s.predictions, prediction_id, batch["farm_id"])
     return {"id": prediction_id, "value": value, "unit": unit, "cutoff": cutoff, "interval": interval}
+
+
+@router.get("/operations/qaqc-guidelines")
+def operations_qaqc_guidelines(db=Depends(database), user=Depends(principal)):
+    require(user, "read")
+    stored = db.scalar(
+        select(s.system_settings.c.value).where(s.system_settings.c.name == SETTING_QAQC)
+    )
+    return stored if isinstance(stored, dict) else DEFAULT_QAQC_CONFIG
+
+
+@router.post("/harvests/{record_id}/verify")
+def verify_harvest(record_id: int, db=Depends(database), user=Depends(principal)):
+    require(user, "review")
+    record = get(db, user, s.harvests, record_id)
+    if record["verified"]:
+        return {"id": record_id, "verified": True}
+    db.execute(s.harvests.update().where(s.harvests.c.id == record_id).values(verified=True))
+    audit(db, user, "verify", s.harvests, record_id, record["farm_id"])
+    return {"id": record_id, "verified": True}
+
+
+@router.get("/ml/readiness")
+def ml_readiness(db=Depends(database), user=Depends(principal)):
+    require(user, "read")
+
+    def count_scoped(table, *extra):
+        q = scope(select(func.count()).select_from(table), table, user)
+        for cond in extra:
+            q = q.where(cond)
+        return int(db.scalar(q) or 0)
+
+    total_batches = count_scoped(s.batches, s.batches.c.archived_at.is_(None))
+    batches_with_dates = count_scoped(
+        s.batches,
+        s.batches.c.archived_at.is_(None),
+        (s.batches.c.planted_on.is_not(None) | s.batches.c.transplanted_on.is_not(None)),
+    )
+    weather_days = count_scoped(s.weather)
+    observations_count = count_scoped(s.observations)
+    quality_records_count = count_scoped(s.quality_records)
+    verified_harvests_count = count_scoped(s.harvests, s.harvests.c.verified.is_(True))
+    unverified_harvests_count = count_scoped(s.harvests, s.harvests.c.verified.is_(False))
+    validated_datasets_count = count_scoped(s.datasets, s.datasets.c.status == "validated")
+    validated_models_count = count_scoped(s.models, s.models.c.state == "validated")
+    predictions_count = count_scoped(s.predictions)
+
+    return {
+        "total_batches": total_batches,
+        "batches_with_dates": batches_with_dates,
+        "weather_days": weather_days,
+        "observations_count": observations_count,
+        "quality_records_count": quality_records_count,
+        "verified_harvests_count": verified_harvests_count,
+        "unverified_harvests_count": unverified_harvests_count,
+        "validated_datasets_count": validated_datasets_count,
+        "validated_models_count": validated_models_count,
+        "predictions_count": predictions_count,
+        "seed": 17,
+        "training_ready": verified_harvests_count > 0 or validated_datasets_count > 0,
+    }
+
+
+@router.post("/harvests/import", status_code=201)
+def import_harvests(
+    farm_id: int = Form(),
+    file: UploadFile = File(),
+    db=Depends(database),
+    user=Depends(principal),
+):
+    if "farm" not in user["permissions"] and "analyze" not in user["permissions"] and "admin" not in user["permissions"]:
+        raise HTTPException(403, "Permission required")
+    check_farm(db, user, farm_id)
+    filename = Path(file.filename or "").name
+    if not filename.lower().endswith((".csv", ".xlsx")):
+        raise HTTPException(415, "Upload a CSV or XLSX file")
+    data = file.file.read(MAX_UPLOAD + 1)
+    if len(data) > MAX_UPLOAD:
+        raise HTTPException(413, "File exceeds 8 MiB")
+    digest_hex = hashlib.sha256(data).hexdigest()
+
+    try:
+        table_rows = read_rows(filename, data)
+    except (ValueError, BadZipFile, InvalidFileException, OSError, SyntaxError):
+        raise HTTPException(422, "Could not parse uploaded harvest file safely.") from None
+
+    if len(table_rows) < 2:
+        raise HTTPException(422, "Harvest file must include a header row and at least one data row.")
+    headers = [str(col or "").strip().lower() for col in table_rows[0]]
+    raw_rows = [
+        {headers[i]: (row[i] if i < len(row) else None) for i in range(len(headers)) if headers[i]}
+        for row in table_rows[1:]
+        if any(cell is not None and str(cell).strip() != "" for cell in row)
+    ]
+
+    batch_rows = db.execute(
+        select(s.batches.c.id, s.batches.c.code).where(
+            s.batches.c.farm_id == farm_id,
+            s.batches.c.archived_at.is_(None),
+        )
+    ).mappings().all()
+    batch_by_code = {str(r["code"]).strip().lower(): int(r["id"]) for r in batch_rows}
+
+    can_verify = "review" in user["permissions"] or "admin" in user["permissions"]
+    to_insert: list[dict] = []
+    errors: list[str] = []
+
+    for idx, norm in enumerate(raw_rows, start=2):
+        batch_code = str(norm.get("batch_code") or "").strip()
+        observed_raw = str(norm.get("observed_on") or "").strip()
+        weight_raw = norm.get("weight_kg")
+
+        if not batch_code:
+            errors.append(f"Row {idx}: missing batch_code.")
+            continue
+        batch_id = batch_by_code.get(batch_code.lower())
+        if batch_id is None:
+            errors.append(f"Row {idx}: batch_code '{batch_code}' not found in selected farm.")
+            continue
+        try:
+            obs_date = date.fromisoformat(observed_raw[:10])
+        except ValueError:
+            errors.append(f"Row {idx}: invalid observed_on date '{observed_raw}' (expected YYYY-MM-DD).")
+            continue
+        if weight_raw is None or str(weight_raw).strip() == "":
+            errors.append(f"Row {idx}: missing weight_kg (never substituted with zero).")
+            continue
+        try:
+            weight_kg = float(weight_raw)
+        except (TypeError, ValueError):
+            errors.append(f"Row {idx}: non-numeric weight_kg '{weight_raw}'.")
+            continue
+        if weight_kg < 0:
+            errors.append(f"Row {idx}: negative weight_kg ({weight_kg}) rejected.")
+            continue
+
+        avail_raw = str(norm.get("available_on") or "").strip()
+        try:
+            avail_date = date.fromisoformat(avail_raw[:10]) if avail_raw else obs_date
+        except ValueError:
+            avail_date = obs_date
+        if avail_date < obs_date:
+            avail_date = obs_date
+
+        round_raw = norm.get("round")
+        round_num = None
+        if round_raw is not None and str(round_raw).strip() != "":
+            try:
+                parsed_round = int(float(round_raw))
+                if parsed_round > 0:
+                    round_num = parsed_round
+            except (TypeError, ValueError):
+                pass
+
+        verified_raw = str(norm.get("verified") or "").strip().lower()
+        requested_verified = verified_raw in {"true", "1", "yes", "verified"}
+        verified_flag = bool(requested_verified and can_verify)
+
+        to_insert.append({
+            "farm_id": farm_id,
+            "batch_id": batch_id,
+            "observed_on": obs_date,
+            "available_on": avail_date,
+            "source": (str(norm.get("source") or "").strip() or f"{filename} · sha256:{digest_hex[:16]}")[:160],
+            "weight_kg": weight_kg,
+            "ripeness": (str(norm.get("ripeness") or "").strip() or "Red ripe")[:160],
+            "grade": (str(norm.get("grade") or "").strip() or "Grade A")[:160],
+            "round": round_num,
+            "verified": verified_flag,
+        })
+
+    inserted = 0
+    if to_insert:
+        db.execute(s.harvests.insert(), to_insert)
+        inserted = len(to_insert)
+
+    run_id = db.execute(
+        s.farm_import_runs.insert().values(
+            farm_id=farm_id,
+            user_id=user["id"],
+            entity_type="harvests",
+            filename=filename[:160],
+            sha256=digest_hex,
+            status="completed" if inserted and not errors else ("partial" if inserted else "failed"),
+            total_rows=len(raw_rows),
+            inserted_rows=inserted,
+            skipped_rows=len(errors),
+            error_count=len(errors),
+            summary={"algorithm": "SHA-256", "errors": errors[:25]},
+        )
+    ).inserted_primary_key[0]
+    audit(db, user, "import", s.harvests, run_id, farm_id)
+
+    return {
+        "id": run_id,
+        "sha256": digest_hex,
+        "total_rows": len(raw_rows),
+        "inserted": inserted,
+        "skipped": len(errors),
+        "errors": errors[:25],
+    }

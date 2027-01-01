@@ -4,6 +4,14 @@ test("admin signs in, navigates 10-page console, and signs out", async ({
   page,
 }, info) => {
   await page.goto("/");
+  await expect(
+    page.getByRole("tab", { name: "Request account" }),
+  ).toBeVisible();
+  await page.getByRole("tab", { name: "Request account" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Request a staff account" }),
+  ).toBeVisible();
+  await page.getByRole("tab", { name: "Sign in" }).click();
   await page.getByLabel("Email").fill("playwright@test.invalid");
   await page
     .getByLabel("Password", { exact: true })
@@ -27,6 +35,7 @@ test("admin signs in, navigates 10-page console, and signs out", async ({
     "User Management",
     "Role & Permission Management",
     "Farm Configuration",
+    "AI Yield & ML Studio",
     "Data Import & Export",
     "Data Validation",
     "QA/QC Configuration",
@@ -39,6 +48,14 @@ test("admin signs in, navigates 10-page console, and signs out", async ({
     ).toBeVisible();
   }
 
+  await nav.getByRole("link", { name: "AI Yield & ML Studio" }).click();
+  await expect(
+    page.getByRole("heading", { name: "AI Yield & ML Studio", level: 1 }),
+  ).toBeVisible();
+
+  if (info.project.name === "mobile") {
+    await page.getByRole("button", { name: "Open navigation" }).click();
+  }
   await nav.getByRole("link", { name: "QA/QC Configuration" }).click();
   await expect(
     page.getByRole("heading", { name: "QA/QC Configuration", level: 1 }),

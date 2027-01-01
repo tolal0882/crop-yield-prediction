@@ -40,7 +40,10 @@ type AdminUserRow = {
   role_id: number;
   role: string;
   active: boolean;
-  status: "Active" | "Suspended";
+  pending_approval?: boolean;
+  registration_note?: string | null;
+  requested_at?: string | null;
+  status: "Pending" | "Active" | "Suspended";
   created_at: string | null;
   last_active_at: string | null;
   farms: {
@@ -351,9 +354,35 @@ export function AdminUsersPage({ currentUser }: { currentUser: User }) {
     },
   });
 
+  const approveUser = useMutation({
+    mutationFn: ({ userId, farmId }: { userId: number; farmId?: string }) =>
+      post(`/admin/users/${userId}/approve`, {
+        farm_ids: farmId ? [Number(farmId)] : [],
+      }),
+    onSuccess: () => {
+      refresh();
+      setToast("Account approved and activated.");
+    },
+  });
+
+  const rejectUser = useMutation({
+    mutationFn: (userId: number) => post(`/admin/users/${userId}/reject`),
+    onSuccess: () => {
+      refresh();
+      setToast("Account request rejected and removed.");
+    },
+  });
+
+  const [pendingFarmByUser, setPendingFarmByUser] = useState<
+    Record<number, string>
+  >({});
+
   const users = usersQuery.data ?? [];
+  const pendingUsers = users.filter((u) => u.pending_approval);
   const activeCount = users.filter((u) => u.active).length;
-  const suspendedCount = users.length - activeCount;
+  const suspendedCount = users.filter(
+    (u) => !u.active && !u.pending_approval,
+  ).length;
   const adminCount = users.filter((u) => u.role === "administrator").length;
 
   const filtered = useMemo(() => {
@@ -403,11 +432,15 @@ export function AdminUsersPage({ currentUser }: { currentUser: User }) {
           icon={<UserCheck size={16} />}
         />
         <AdminKpiCard
-          label="Suspended"
-          value={suspendedCount}
-          hint="Sessions revoked"
+          label="Pending Approval"
+          value={pendingUsers.length}
+          hint={
+            pendingUsers.length > 0
+              ? "Awaiting admin review"
+              : `${suspendedCount} suspended`
+          }
           icon={<UserX size={16} />}
-          tone={suspendedCount > 0 ? "amber" : "green"}
+          tone={pendingUsers.length > 0 ? "amber" : "green"}
         />
         <AdminKpiCard
           label="Administrators"
@@ -425,6 +458,96 @@ export function AdminUsersPage({ currentUser }: { currentUser: User }) {
       )}
       {toggleStatus.isError && <ErrorMessage error={toggleStatus.error} />}
       {deleteMutation.isError && <ErrorMessage error={deleteMutation.error} />}
+      {approveUser.isError && <ErrorMessage error={approveUser.error} />}
+      {rejectUser.isError && <ErrorMessage error={rejectUser.error} />}
+
+      {pendingUsers.length > 0 && (
+        <section className="glass panel adm-pending-panel">
+          <div className="panel-heading">
+            <div>
+              <h2>Pending Account Requests ({pendingUsers.length})</h2>
+              <p>
+                Review self-registered staff requests, optionally assign an
+                initial farm, and approve or reject access.
+              </p>
+            </div>
+            <StatusBadge status="pending" />
+          </div>
+          <div className="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Applicant</th>
+                  <th>Requested Position</th>
+                  <th>Note</th>
+                  <th>Assign Farm (optional)</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {pendingUsers.map((req) => (
+                  <tr key={req.id}>
+                    <td>
+                      <div className="admin-cell-stack">
+                        <strong>{req.name}</strong>
+                        <small>{req.email}</small>
+                      </div>
+                    </td>
+                    <td>
+                      <span className="admin-role-pill">
+                        {adminRoleLabel(req.role)}
+                      </span>
+                    </td>
+                    <td>{req.registration_note || "—"}</td>
+                    <td>
+                      <select
+                        aria-label={`Initial farm for ${req.name}`}
+                        value={pendingFarmByUser[req.id] ?? ""}
+                        onChange={(e) =>
+                          setPendingFarmByUser((prev) => ({
+                            ...prev,
+                            [req.id]: e.target.value,
+                          }))
+                        }
+                      >
+                        <option value="">Assign later</option>
+                        {(farmsQuery.data ?? []).map((f) => (
+                          <option key={f.id} value={f.id}>
+                            {f.name}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    <td className="row-actions">
+                      <button
+                        type="button"
+                        className="button btn-sm"
+                        disabled={approveUser.isPending}
+                        onClick={() =>
+                          approveUser.mutate({
+                            userId: req.id,
+                            farmId: pendingFarmByUser[req.id],
+                          })
+                        }
+                      >
+                        Approve
+                      </button>
+                      <button
+                        type="button"
+                        className="button secondary btn-sm"
+                        disabled={rejectUser.isPending}
+                        onClick={() => rejectUser.mutate(req.id)}
+                      >
+                        Reject
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
 
       <section className="glass panel">
         <div className="fm-toolbar adm-toolbar">
@@ -458,6 +581,7 @@ export function AdminUsersPage({ currentUser }: { currentUser: User }) {
             >
               <option value="">All statuses</option>
               <option value="active">Active</option>
+              <option value="pending">Pending</option>
               <option value="suspended">Suspended</option>
             </select>
           </div>
@@ -508,7 +632,13 @@ export function AdminUsersPage({ currentUser }: { currentUser: User }) {
                       </td>
                       <td>
                         <StatusBadge
-                          status={row.active ? "active" : "inactive"}
+                          status={
+                            row.pending_approval
+                              ? "pending"
+                              : row.active
+                                ? "active"
+                                : "inactive"
+                          }
                         />
                       </td>
                       <td>{formatShortDate(row.last_active_at)}</td>

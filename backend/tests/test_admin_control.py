@@ -176,3 +176,133 @@ def test_sha256_integrity_helpers(tmp_path):
     assert verify_record_hash({"planted_on": "2026-07-04", "block": "A01", "zone": "Z01"}, digest) is True
     assert verify_record_hash({**row, "block": "A02"}, digest) is False
     assert verify_record_hash(row, "") is False
+
+
+def test_self_registration_approval_and_ml_endpoints(admin_client):
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    anon = TestClient(app)
+
+    # Cannot self-register as administrator
+    bad_role = anon.post(
+        "/api/v1/auth/register",
+        json={
+            "name": "Fake Admin",
+            "email": "fakeadmin@test.invalid",
+            "password": "StrongPassword123!",
+            "requested_role": "administrator",
+        },
+    )
+    assert bad_role.status_code == 403
+
+    # Register a field worker (starts inactive / pending)
+    reg = anon.post(
+        "/api/v1/auth/register",
+        json={
+            "name": "Sokha Field",
+            "email": "sokha@test.invalid",
+            "password": "StrongPassword123!",
+            "requested_role": "field_worker",
+            "note": "Zone 2 team",
+        },
+    )
+    assert reg.status_code == 201
+    uid = reg.json()["id"]
+
+    # Pending account receives 403 on login
+    blocked = anon.post(
+        "/api/v1/auth/login",
+        json={"email": "sokha@test.invalid", "password": "StrongPassword123!"},
+    )
+    assert blocked.status_code == 403
+
+    # Admin sees pending user and approves
+    users = admin_client.get("/api/v1/admin/users").json()
+    pending_row = next(u for u in users if u["id"] == uid)
+    assert pending_row["pending_approval"] is True
+    assert pending_row["status"] == "Pending"
+
+    farms = admin_client.get("/api/v1/farms").json()
+    farm_id = farms[0]["id"]
+    approved = admin_client.post(f"/api/v1/admin/users/{uid}/approve", json={"farm_ids": [farm_id]})
+    assert approved.status_code == 200 and approved.json()["active"] is True
+
+    # Now approved user can log in
+    ok_login = anon.post(
+        "/api/v1/auth/login",
+        json={"email": "sokha@test.invalid", "password": "StrongPassword123!"},
+    )
+    assert ok_login.status_code == 200
+
+    # Register another user and reject
+    reg2 = anon.post(
+        "/api/v1/auth/register",
+        json={
+            "name": "Reject Me",
+            "email": "rejectme@test.invalid",
+            "password": "StrongPassword123!",
+            "requested_role": "harvest_team",
+        },
+    )
+    assert reg2.status_code == 201
+    rej = admin_client.post(f"/api/v1/admin/users/{reg2.json()['id']}/reject")
+    assert rej.status_code == 204
+
+    # Operations QA/QC guidelines & ML readiness
+    guide = admin_client.get("/api/v1/operations/qaqc-guidelines")
+    assert guide.status_code == 200 and "policies" in guide.json()
+
+    ready = admin_client.get("/api/v1/ml/readiness")
+    assert ready.status_code == 200
+    assert ready.json()["seed"] == 17
+
+    # Harvest bulk import rejects missing/negative weights without zero-substitution
+    zone = admin_client.post("/api/v1/zones", json={"farm_id": farm_id, "name": "Zone H", "code": "ZH"}).json()
+    block = admin_client.post(
+        "/api/v1/blocks", json={"farm_id": farm_id, "zone_id": zone["id"], "name": "Block H1", "code": "BH1"}
+    ).json()
+    crop = admin_client.post("/api/v1/crops", json={"name": "Chili Test"}).json()
+    variety = admin_client.post("/api/v1/varieties", json={"crop_id": crop["id"], "name": "Red Sky Test"}).json()
+    cycle = admin_client.post(
+        "/api/v1/cycles", json={"farm_id": farm_id, "name": "Cycle H", "season": "Dry season", "year": 2026}
+    ).json()
+    batch = admin_client.post(
+        "/api/v1/batches",
+        json={
+            "farm_id": farm_id,
+            "block_id": block["id"],
+            "variety_id": variety["id"],
+            "cycle_id": cycle["id"],
+            "code": "ZH-BH1",
+            "planted_on": "2026-07-04",
+        },
+    ).json()
+    assert batch["id"] > 0
+
+    csv_body = (
+        "batch_code,observed_on,weight_kg,ripeness,grade,round,source,verified\n"
+        "ZH-BH1,2026-10-10,125.5,Red ripe,Grade A,1,Scale 1,false\n"
+        "ZH-BH1,2026-10-11,,Red ripe,Grade A,2,Scale 1,false\n"
+        "ZH-BH1,2026-10-12,-5,Red ripe,Grade A,3,Scale 1,false\n"
+    ).encode("utf-8")
+    imp = admin_client.post(
+        "/api/v1/harvests/import",
+        data={"farm_id": str(farm_id)},
+        files={"file": ("harvests.csv", csv_body, "text/csv")},
+    )
+    assert imp.status_code == 201
+    imp_data = imp.json()
+    assert len(imp_data["sha256"]) == 64
+    assert imp_data["inserted"] == 1
+    assert imp_data["skipped"] == 2
+
+    # Verify the imported harvest record
+    harvests = admin_client.get("/api/v1/harvests").json()
+    hid = harvests[0]["id"]
+    ver = admin_client.post(f"/api/v1/harvests/{hid}/verify")
+    assert ver.status_code == 200 and ver.json()["verified"] is True
+
+    ready_after = admin_client.get("/api/v1/ml/readiness").json()
+    assert ready_after["verified_harvests_count"] >= 1
+    assert ready_after["training_ready"] is True

@@ -37,6 +37,7 @@ SETTING_VALIDATION_STATUS = "admin:validation_status"
 SETTING_BACKUP_HISTORY = "admin:backup_history"
 SETTING_BACKUP_SCHEDULE = "admin:backup_schedule"
 SETTING_PROVENANCE = "admin:data_provenance"
+SETTING_PENDING_REGISTRATIONS = "admin:pending_registrations"
 
 DEFAULT_QAQC_CONFIG: dict[str, Any] = {
     "policies": [
@@ -351,11 +352,25 @@ def admin_overview(
         .limit(12)
     ).mappings().all()
 
+    pending_map = _get_setting(db, SETTING_PENDING_REGISTRATIONS, {})
+    pending_ids = {int(k) for k in pending_map.keys() if str(k).isdigit()} if isinstance(pending_map, dict) else set()
+    pending_users = 0
+    if pending_ids:
+        pending_users = int(
+            db.scalar(
+                select(func.count())
+                .select_from(s.users)
+                .where(s.users.c.id.in_(pending_ids), s.users.c.active.is_(False))
+            )
+            or 0
+        )
+
     return {
         "counts": {
             "total_users": total_users,
             "active_users": active_users,
-            "suspended_users": suspended_users,
+            "suspended_users": max(0, suspended_users - pending_users),
+            "pending_users": pending_users,
             "total_farms": total_farms,
             "active_farms": active_farms,
             "total_zones": total_zones,
@@ -456,8 +471,14 @@ def admin_list_users(db=Depends(database), user=Depends(principal)):
         ).all()
     )
 
+    pending_map = _get_setting(db, SETTING_PENDING_REGISTRATIONS, {})
+    if not isinstance(pending_map, dict):
+        pending_map = {}
+
     result = []
     for row in rows:
+        meta = pending_map.get(str(row["id"])) if not row["active"] else None
+        is_pending = bool(meta) and not row["active"]
         result.append({
             "id": row["id"],
             "name": row["name"],
@@ -465,12 +486,81 @@ def admin_list_users(db=Depends(database), user=Depends(principal)):
             "role_id": row["role_id"],
             "role": row["role"],
             "active": bool(row["active"]),
-            "status": "Active" if row["active"] else "Suspended",
+            "pending_approval": is_pending,
+            "registration_note": meta.get("note") if isinstance(meta, dict) else None,
+            "requested_at": meta.get("requested_at") if isinstance(meta, dict) else None,
+            "status": "Pending" if is_pending else ("Active" if row["active"] else "Suspended"),
             "created_at": _iso(row["created_at"]),
             "last_active_at": _iso(audit_last.get(row["id"])),
             "farms": farms_by_user.get(row["id"], []),
         })
     return result
+
+
+class ApproveUserRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    role_id: int | None = None
+    farm_ids: list[int] = Field(default_factory=list)
+
+
+@router.post("/users/{user_id}/approve")
+def admin_approve_user(
+    user_id: int,
+    body: ApproveUserRequest | None = None,
+    db=Depends(database),
+    user=Depends(principal),
+):
+    require(user, "admin")
+    target = db.execute(select(s.users).where(s.users.c.id == user_id)).mappings().first()
+    if target is None:
+        raise HTTPException(404, "User not found")
+    payload = body or ApproveUserRequest()
+    updates: dict[str, Any] = {"active": True}
+    if payload.role_id is not None:
+        role_exists = db.scalar(select(s.roles.c.id).where(s.roles.c.id == payload.role_id))
+        if role_exists is None:
+            raise HTTPException(422, "Selected position does not exist")
+        updates["role_id"] = payload.role_id
+    pending_map = _get_setting(db, SETTING_PENDING_REGISTRATIONS, {})
+    if not isinstance(pending_map, dict):
+        pending_map = {}
+    with db.begin_nested():
+        db.execute(s.users.update().where(s.users.c.id == user_id).values(**updates))
+        for farm_id in payload.farm_ids:
+            farm_exists = db.scalar(select(s.farms.c.id).where(s.farms.c.id == farm_id))
+            if farm_exists is None:
+                continue
+            already = db.scalar(
+                select(s.farm_access.c.id).where(
+                    s.farm_access.c.user_id == user_id,
+                    s.farm_access.c.farm_id == farm_id,
+                )
+            )
+            if already is None:
+                db.execute(s.farm_access.insert().values(user_id=user_id, farm_id=farm_id))
+        if str(user_id) in pending_map:
+            pending_map.pop(str(user_id), None)
+            _put_setting(db, user, SETTING_PENDING_REGISTRATIONS, pending_map)
+        audit(db, user, "approve", s.users, user_id)
+    return {"id": user_id, "active": True, "status": "Active"}
+
+
+@router.post("/users/{user_id}/reject", status_code=204)
+def admin_reject_user(user_id: int, db=Depends(database), user=Depends(principal)):
+    require(user, "admin")
+    target = db.execute(select(s.users).where(s.users.c.id == user_id)).mappings().first()
+    if target is None:
+        raise HTTPException(404, "User not found")
+    pending_map = _get_setting(db, SETTING_PENDING_REGISTRATIONS, {})
+    if not isinstance(pending_map, dict) or str(user_id) not in pending_map or target["active"]:
+        raise HTTPException(409, "Only pending inactive registration requests can be rejected")
+    with db.begin_nested():
+        db.execute(s.sessions.delete().where(s.sessions.c.user_id == user_id))
+        db.execute(s.farm_access.delete().where(s.farm_access.c.user_id == user_id))
+        db.execute(s.users.delete().where(s.users.c.id == user_id))
+        pending_map.pop(str(user_id), None)
+        _put_setting(db, user, SETTING_PENDING_REGISTRATIONS, pending_map)
+        audit(db, user, "reject", s.users, user_id)
 
 
 @router.post("/users/{user_id}/suspend")
