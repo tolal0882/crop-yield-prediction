@@ -18,8 +18,6 @@ COPY machine-learning/src/ machine-learning/src/
 COPY --from=wheels /wheels /wheels
 RUN pip install --no-cache-dir -r backend/requirements.txt "./machine-learning${RESEARCH_EXTRAS}" /wheels/*.whl && rm -rf /wheels
 COPY backend/ backend/
-COPY infrastructure/start-railway.sh infrastructure/start-railway.sh
-RUN chmod +x infrastructure/start-railway.sh
 RUN useradd -u 10001 -m yieldlab && mkdir -p data/processed && chown -R yieldlab:yieldlab data
 ENV PYTHONPATH=/srv/yieldlab/backend PYTHONUNBUFFERED=1
 USER yieldlab
